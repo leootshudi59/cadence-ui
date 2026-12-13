@@ -2,3 +2,4 @@
 # would reformat these and make the next `pnpm gen:api` show a diff.
 openapi/
 lib/api/generated/
+pnpm-lock.yaml
