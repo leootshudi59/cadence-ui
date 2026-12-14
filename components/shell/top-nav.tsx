@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { Menu } from "lucide-react";
+import { AppLink } from "@/components/shell/app-link";
 import { NavLinks } from "@/components/shell/nav-links";
 import { UserMenu } from "@/components/shell/user-menu";
 import { MockControls } from "@/components/dev/mock-controls";
@@ -20,12 +20,12 @@ export function TopNav() {
   return (
     <header className="sticky top-0 z-40 bg-primary-700">
       <div className="flex h-14 items-center gap-4 px-4 sm:px-6">
-        <Link
+        <AppLink
           href="/trips"
           className="font-heading shrink-0 text-lg font-semibold text-white"
         >
           Cadence
-        </Link>
+        </AppLink>
 
         <div className="hidden flex-1 lg:block">
           <NavLinks variant="bar" />

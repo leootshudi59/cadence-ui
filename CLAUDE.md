@@ -1,4 +1,4 @@
-See [../CADENCE.md](../CADENCE.md) for the project plan, progress log, and standing instructions.
+See [../cadence-docs/CADENCE.md](../cadence-docs/CADENCE.md) for the project plan, progress log, and standing instructions.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
