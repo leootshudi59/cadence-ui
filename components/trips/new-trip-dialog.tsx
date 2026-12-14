@@ -2,10 +2,9 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus } from "lucide-react";
-import { useForm, useWatch } from "react-hook-form";
 import { useState } from "react";
+import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -18,56 +17,89 @@ import {
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { useCadencersQuery, useCreateTripMutation } from "@/lib/api/queries";
+import { ApiError } from "@/lib/api/http/errors";
+import { useBootstrap } from "@/lib/api/http/profile";
 import {
-  createTripSchema,
-  type CreateTripFormValues,
-} from "@/lib/schemas/trip";
+  TripSetupError,
+  isUnplaceableDestination,
+  useCreateTripMutation,
+} from "@/lib/api/http/trips";
+import { tripFormSchema, type TripFormValues } from "@/lib/schemas/trip-form";
 
+function failureMessage(error: unknown): string {
+  if (error instanceof TripSetupError) return error.message;
+  if (error instanceof ApiError && error.kind === "network") {
+    return "Could not reach the server. Check your connection and retry.";
+  }
+  if (error instanceof ApiError && error.kind === "rate_limited") {
+    return "Too many attempts. Try again later.";
+  }
+  return "We could not create the trip. Try again.";
+}
+
+const EMPTY: TripFormValues = {
+  title: "",
+  destination: "",
+  startDate: "",
+  endDate: "",
+};
+
+/**
+ * "New trip" on the real API. The destination is an airport code, because
+ * that is what the API can resolve today (place search comes later): the API
+ * answers with the city, country and time zone, which the new trip's card then
+ * shows. An unplaceable code is a 422, shown on the destination field.
+ */
 export function NewTripDialog() {
   const [open, setOpen] = useState(false);
-  const travelersQuery = useCadencersQuery();
-  const createTripMutation = useCreateTripMutation();
+  const [formError, setFormError] = useState<string | null>(null);
 
-  const form = useForm<CreateTripFormValues>({
-    resolver: zodResolver(createTripSchema),
-    defaultValues: {
-      destination: "",
-      startDate: "",
-      endDate: "",
-      travelerIds: [],
-    },
+  const bootstrap = useBootstrap();
+  const createTrip = useCreateTripMutation(
+    bootstrap.status === "complete" ? bootstrap.ownTraveler.id : undefined,
+  );
+
+  const form = useForm<TripFormValues>({
+    resolver: zodResolver(tripFormSchema),
+    defaultValues: EMPTY,
   });
 
   function onOpenChange(next: boolean) {
     setOpen(next);
     if (!next) {
-      form.reset();
-      createTripMutation.reset();
+      form.reset(EMPTY);
+      setFormError(null);
+      createTrip.reset();
     }
   }
 
-  function onSubmit(values: CreateTripFormValues) {
-    createTripMutation.mutate(values, {
-      onSuccess: () => onOpenChange(false),
-    });
+  async function onSubmit(values: TripFormValues) {
+    setFormError(null);
+    try {
+      await createTrip.mutateAsync({
+        title: values.title,
+        iataCode: values.destination,
+        startDate: values.startDate,
+        endDate: values.endDate,
+      });
+      onOpenChange(false);
+    } catch (error) {
+      if (isUnplaceableDestination(error)) {
+        form.setError("destination", {
+          message: "We couldn't place this destination",
+        });
+      } else {
+        setFormError(failureMessage(error));
+      }
+    }
   }
-
-  const travelers = travelersQuery.data ?? [];
-  // useWatch, not form.watch() — the latter is a plain method on useForm's
-  // return value that the React Compiler can't safely memoize (it skips
-  // memoizing this whole component when it sees one); useWatch is a proper
-  // hook.
-  const selectedTravelerIds = useWatch({
-    control: form.control,
-    name: "travelerIds",
-  });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -87,16 +119,31 @@ export function NewTripDialog() {
         <DialogHeader>
           <DialogTitle>New trip</DialogTitle>
           <DialogDescription>
-            The destination&apos;s timezone is resolved automatically — never
-            typed or guessed.
+            The destination&apos;s time zone is resolved for you — never typed
+            or guessed.
           </DialogDescription>
         </DialogHeader>
 
         <Form {...form}>
           <form
             onSubmit={(event) => void form.handleSubmit(onSubmit)(event)}
+            noValidate
             className="flex flex-col gap-4"
           >
+            <FormField
+              control={form.control}
+              name="title"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Trip name</FormLabel>
+                  <FormControl>
+                    <Input placeholder="e.g. Spring in Tokyo" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
             <FormField
               control={form.control}
               name="destination"
@@ -104,96 +151,65 @@ export function NewTripDialog() {
                 <FormItem>
                   <FormLabel>Destination</FormLabel>
                   <FormControl>
-                    <Input placeholder="e.g. Tokyo, Japan" {...field} />
+                    <Input
+                      placeholder="NRT"
+                      maxLength={3}
+                      autoCapitalize="characters"
+                      autoComplete="off"
+                      {...field}
+                    />
                   </FormControl>
+                  <FormDescription>
+                    Airport code, e.g. NRT. Searching by city name comes later.
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
             />
 
-            <div className="grid grid-cols-2 gap-3">
-              <FormField
-                control={form.control}
-                name="startDate"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Start date</FormLabel>
-                    <FormControl>
-                      <Input type="date" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="endDate"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>End date</FormLabel>
-                    <FormControl>
-                      <Input type="date" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+            <div className="flex flex-col gap-2">
+              <div className="grid grid-cols-2 gap-3">
+                <FormField
+                  control={form.control}
+                  name="startDate"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Start date</FormLabel>
+                      <FormControl>
+                        <Input type="date" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="endDate"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>End date</FormLabel>
+                      <FormControl>
+                        <Input type="date" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Dates are in the destination&apos;s local calendar.
+              </p>
             </div>
 
-            <FormField
-              control={form.control}
-              name="travelerIds"
-              render={() => (
-                <FormItem>
-                  <FormLabel>Travelers</FormLabel>
-                  {travelersQuery.isLoading ? (
-                    <p className="text-sm text-muted-foreground">
-                      Loading travelers…
-                    </p>
-                  ) : travelers.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">
-                      No travelers yet.
-                    </p>
-                  ) : (
-                    <div className="flex flex-col gap-2">
-                      {travelers.map((traveler) => (
-                        <label
-                          key={traveler.id}
-                          className="flex items-center gap-2 text-sm"
-                        >
-                          <Checkbox
-                            checked={selectedTravelerIds.includes(traveler.id)}
-                            onCheckedChange={(checked) => {
-                              form.setValue(
-                                "travelerIds",
-                                checked
-                                  ? [...selectedTravelerIds, traveler.id]
-                                  : selectedTravelerIds.filter(
-                                      (id) => id !== traveler.id,
-                                    ),
-                                { shouldValidate: true },
-                              );
-                            }}
-                          />
-                          {traveler.name}
-                        </label>
-                      ))}
-                    </div>
-                  )}
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            {createTripMutation.isError && (
-              <p className="text-sm text-destructive">
-                {createTripMutation.error.message}
+            {formError && (
+              <p role="alert" className="text-sm text-destructive">
+                {formError}
               </p>
             )}
 
             <DialogFooter>
-              <Button type="submit" disabled={createTripMutation.isPending}>
-                {createTripMutation.isPending ? "Creating…" : "Create trip"}
+              <Button type="submit" disabled={form.formState.isSubmitting}>
+                {form.formState.isSubmitting ? "Creating…" : "Create trip"}
               </Button>
             </DialogFooter>
           </form>

@@ -11,8 +11,11 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { dateKey, formatDate, fromLocal, now } from "@/lib/time";
-import type { Person, Trip } from "@/lib/api/types";
-import { ViolationSummary } from "@/components/violations/violation-summary";
+import {
+  TRIP_STATUS_LABEL,
+  type ParticipantView,
+  type TripView,
+} from "@/lib/api/http/adapters/trip";
 import { TravelerAvatars } from "./traveler-avatars";
 import { TripImageBanner } from "./trip-image-banner";
 
@@ -20,12 +23,21 @@ function tripDate(dateOnly: string, ianaZone: string) {
   return formatDate(fromLocal({ local: `${dateOnly}T00:00:00`, ianaZone }));
 }
 
+/**
+ * One trip of the real list. `participants` is undefined while they load (a
+ * small placeholder keeps the card's height), and no violation badge is shown
+ * yet: an empty list would read as "all clear" when nothing has been checked
+ * here (alerts arrive with the bookings, F2b).
+ */
 export function TripCard({
   trip,
-  travelers,
+  participants,
+  participantsUnavailable = false,
 }: {
-  trip: Trip;
-  travelers: Person[];
+  trip: TripView;
+  participants: readonly ParticipantView[] | undefined;
+  /** The participants request failed: say so instead of showing nobody. */
+  participantsUnavailable?: boolean;
 }) {
   // A trip is past once its destination-local end date has elapsed — judged
   // in the place's own zone, never the viewer's.
@@ -40,20 +52,25 @@ export function TripCard({
         )}
       >
         <TripImageBanner
-          trip={trip}
+          destination={trip.destinationLabel}
+          imageUrl={trip.imageUrl}
           sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
           className="-mt-(--card-spacing) mb-1 h-36 w-full rounded-t-xl"
         />
         <CardHeader>
           <div className="flex items-start justify-between gap-2">
             <div>
-              <CardTitle>{trip.name}</CardTitle>
+              <CardTitle>{trip.title}</CardTitle>
               <CardDescription className="mt-0.5 flex items-center gap-1">
                 <MapPin className="size-3.5" />
-                {trip.destination}
+                {trip.destinationLabel}
               </CardDescription>
             </div>
-            {isPast && <Badge variant="outline">Past</Badge>}
+            <Badge
+              variant={trip.status === "cancelled" ? "destructive" : "outline"}
+            >
+              {TRIP_STATUS_LABEL[trip.status]}
+            </Badge>
           </div>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
@@ -62,8 +79,15 @@ export function TripCard({
             {tripDate(trip.endDate, trip.ianaZone)}
           </p>
           <div className="flex items-center justify-between gap-2">
-            <TravelerAvatars travelers={travelers} />
-            <ViolationSummary violations={trip.violations} />
+            {participantsUnavailable ? (
+              <span className="text-xs text-muted-foreground">
+                Participants unavailable
+              </span>
+            ) : participants === undefined ? (
+              <Skeleton className="size-6 rounded-full" />
+            ) : (
+              <TravelerAvatars travelers={participants} />
+            )}
           </div>
         </CardContent>
       </Card>
@@ -83,7 +107,6 @@ export function TripCardSkeleton() {
         <Skeleton className="h-4 w-1/3" />
         <div className="flex items-center justify-between">
           <Skeleton className="h-6 w-16 rounded-full" />
-          <Skeleton className="h-5 w-20 rounded-full" />
         </div>
       </CardContent>
     </Card>

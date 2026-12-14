@@ -4,7 +4,12 @@ import {
   AvatarGroup,
   AvatarGroupCount,
 } from "@/components/ui/avatar";
-import type { Person } from "@/lib/api/types";
+
+/** Anything with an id and a display name: a participant, a Cadencer... */
+interface Traveler {
+  id: string;
+  name: string;
+}
 
 function initials(name: string): string {
   return name.slice(0, 2).toUpperCase();
@@ -14,7 +19,7 @@ export function TravelerAvatars({
   travelers,
   max = 3,
 }: {
-  travelers: Person[];
+  travelers: readonly Traveler[];
   max?: number;
 }) {
   const shown = travelers.slice(0, max);

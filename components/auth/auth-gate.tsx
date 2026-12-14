@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { ProfileGate } from "@/components/onboarding/profile-gate";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LOGIN_PATH } from "@/lib/session/config";
 import { isPublicPath } from "@/lib/session/routes";
@@ -13,7 +14,9 @@ import { useAuth } from "./use-auth";
  * the session has been restored (the browser starts with an empty memory) a
  * protected route shows a skeleton instead of its content, and if there turns
  * out to be no valid session the visitor is sent to /login. Public routes
- * (/login, /signup, /signup/verify, /health) render straight away.
+ * (/login, /signup, /signup/verify, /health) render straight away. Once
+ * signed in, a protected route also goes through ProfileGate (an account with
+ * no profile yet is sent to /onboarding first).
  */
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -38,5 +41,5 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     );
   }
 
-  return children;
+  return isPublic ? children : <ProfileGate>{children}</ProfileGate>;
 }

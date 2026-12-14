@@ -36,6 +36,9 @@ export const PRESENCE_COOKIE_NAME = "cadence_session";
 export const LOGIN_PATH = "/login";
 export const POST_LOGIN_PATH = "/trips";
 
+/** Where an account with no profile (or no traveler of its own) is sent first. */
+export const ONBOARDING_PATH = "/onboarding";
+
 /** The 6-to-10 digit shape cadence-api accepts for an emailed code. */
 export const EMAIL_CODE_PATTERN = /^\d{6,10}$/;
 

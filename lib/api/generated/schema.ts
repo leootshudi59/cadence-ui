@@ -431,11 +431,11 @@ export interface components {
             /** Format: uri */
             avatarUrl?: string | null;
             /** @default fr-FR */
-            locale: string;
+            locale?: string;
             /** @default Europe/Paris */
-            homeIanaZone: string;
+            homeIanaZone?: string;
             /** @default EUR */
-            baseCurrency: string;
+            baseCurrency?: string;
         };
         PutProfileResponseDto_Output: {
             /** Format: uuid */
@@ -464,14 +464,14 @@ export interface components {
             maxActivitiesPerDay?: number | null;
             breakMinutesPerDay?: number | null;
             /** @default false */
-            napRequired: boolean;
+            napRequired?: boolean;
             napWindowStart?: string | null;
             napWindowEnd?: string | null;
             /** @default false */
-            prefersLocalOverTouristic: boolean;
+            prefersLocalOverTouristic?: boolean;
             notes?: string | null;
             /** @default false */
-            linkToAuthenticatedAccount: boolean;
+            linkToAuthenticatedAccount?: boolean;
         };
         CreateTravelerResponseDto_Output: {
             /** Format: uuid */
@@ -566,11 +566,11 @@ export interface components {
             maxActivitiesPerDay?: number | null;
             breakMinutesPerDay?: number | null;
             /** @default false */
-            napRequired: boolean;
+            napRequired?: boolean;
             napWindowStart?: string | null;
             napWindowEnd?: string | null;
             /** @default false */
-            prefersLocalOverTouristic: boolean;
+            prefersLocalOverTouristic?: boolean;
             notes?: string | null;
         };
         UpdateTravelerResponseDto_Output: {
@@ -624,11 +624,11 @@ export interface components {
              * @default planned
              * @enum {string}
              */
-            status: "draft" | "planned" | "ongoing" | "past" | "cancelled";
+            status?: "draft" | "planned" | "ongoing" | "past" | "cancelled";
             budgetAmount?: string | null;
             budgetCurrency?: string | null;
             /** @default EUR */
-            baseCurrency: string;
+            baseCurrency?: string;
             /** Format: uri */
             coverImageUrl?: string | null;
         };
@@ -771,14 +771,14 @@ export interface components {
              * @default viewer
              * @enum {string}
              */
-            role: "owner" | "editor" | "viewer";
+            role?: "owner" | "editor" | "viewer";
             /**
              * @default pending
              * @enum {string}
              */
-            inviteStatus: "pending" | "accepted" | "declined";
+            inviteStatus?: "pending" | "accepted" | "declined";
             /** @default false */
-            canViewDocuments: boolean;
+            canViewDocuments?: boolean;
         };
         CreateParticipantResponseDto_Output: {
             /** Format: uuid */
@@ -900,7 +900,7 @@ export interface components {
              * @default confirmed
              * @enum {string}
              */
-            status: "confirmed" | "pending" | "cancelled";
+            status?: "confirmed" | "pending" | "cancelled";
             details: {
                 /** @enum {string} */
                 type: "flight";
@@ -987,7 +987,7 @@ export interface components {
              * @default verified
              * @enum {string}
              */
-            verificationStatus: "verified" | "needs-review";
+            verificationStatus?: "verified" | "needs-review";
             extractionConfidence?: number | null;
             /** Format: uuid */
             rawIngestionId?: string | null;
