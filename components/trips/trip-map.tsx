@@ -6,8 +6,11 @@
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { MapContainer, Marker, Popup, TileLayer } from "react-leaflet";
-import type { Booking, ViolationSeverity } from "@/lib/api/types";
-import { bookingTypeLabel } from "@/lib/bookings";
+import {
+  bookingTypeLabel,
+  type BookingType,
+  type ViolationSeverity,
+} from "@/lib/api/http/adapters/booking";
 import {
   BOOKING_TYPE_MARKER_LABEL,
   markerColorForBooking,
@@ -15,7 +18,18 @@ import {
 import { SEVERITY_STYLES } from "@/components/violations/severity-style";
 import { cn } from "@/lib/utils";
 
-export type MappedBooking = Booking & { lat: number; lng: number };
+/**
+ * A booking with REAL coordinates from the API. The API's booking responses
+ * carry none today (only place ids), so no booking is ever mapped yet: the
+ * trip page lists them all as "without coordinates" and never invents any.
+ */
+export interface MappedBooking {
+  id: string;
+  type: BookingType;
+  title: string;
+  lat: number;
+  lng: number;
+}
 
 function markerIcon(color: string, label: string) {
   return L.divIcon({
@@ -29,8 +43,7 @@ function markerIcon(color: string, label: string) {
 
 /**
  * Plots every booking that has coordinates. No-API-key OSM raster tiles —
- * chosen specifically because this is a mock-data phase feature and
- * shouldn't require signing up for anything (see CADENCE.md). Markers are
+ * chosen so the map needs no sign-up (see CADENCE.md). Markers are
  * colored by booking type, or by worst violation severity when the booking
  * has one; the type letter always shows too, so color is never the only
  * signal. Bookings without coordinates are never passed in here — the

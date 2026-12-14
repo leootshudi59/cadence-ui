@@ -4,7 +4,11 @@ import {
   Info,
   type LucideIcon,
 } from "lucide-react";
-import type { Violation, ViolationSeverity } from "@/lib/api/types";
+import {
+  SEVERITY_RANK,
+  worstSeverity,
+  type ViolationSeverity,
+} from "@/lib/api/http/adapters/booking";
 
 interface SeverityStyle {
   label: string;
@@ -37,25 +41,7 @@ export const SEVERITY_STYLES: Record<ViolationSeverity, SeverityStyle> = {
   },
 };
 
-// blocking > warning > info — used to sort and to pick a single
-// representative severity for compact summaries (e.g. a trip card badge).
-export const SEVERITY_RANK: Record<ViolationSeverity, number> = {
-  blocking: 0,
-  warning: 1,
-  info: 2,
-};
-
-/** The most severe violation in the list, or undefined if there are none. */
-export function worstSeverity(
-  violations: Violation[],
-): ViolationSeverity | undefined {
-  return violations.reduce<ViolationSeverity | undefined>(
-    (worst, violation) => {
-      if (!worst || SEVERITY_RANK[violation.severity] < SEVERITY_RANK[worst]) {
-        return violation.severity;
-      }
-      return worst;
-    },
-    undefined,
-  );
-}
+// The severity order and "worst of" live with the adapters (one definition for
+// the timeline, the calendar and the trip cards); re-exported for the styles'
+// existing importers.
+export { SEVERITY_RANK, worstSeverity };

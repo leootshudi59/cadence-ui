@@ -1,9 +1,15 @@
 import Image from "next/image";
 import { MapPin } from "lucide-react";
 import { formatDate, fromLocal } from "@/lib/time";
-import type { Person, Trip } from "@/lib/api/types";
-import { TravelerAvatars } from "./traveler-avatars";
+import {
+  TRIP_STATUS_LABEL,
+  type ParticipantView,
+  type TripView,
+} from "@/lib/api/http/adapters/trip";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { ViolationView } from "@/lib/api/http/adapters/booking";
 import { ViolationSummary } from "@/components/violations/violation-summary";
+import { TravelerAvatars } from "./traveler-avatars";
 
 function tripDate(dateOnly: string, ianaZone: string) {
   return formatDate(fromLocal({ local: `${dateOnly}T00:00:00`, ianaZone }));
@@ -26,10 +32,17 @@ function tripDate(dateOnly: string, ianaZone: string) {
  */
 export function TripHero({
   trip,
-  travelers,
+  participants,
+  violations,
+  violationsUnavailable = false,
 }: {
-  trip: Trip;
-  travelers: Person[];
+  trip: TripView;
+  /** undefined while they load */
+  participants: readonly ParticipantView[] | undefined;
+  /** The trip's alerts; undefined while they load. */
+  violations?: readonly ViolationView[] | undefined;
+  /** The alerts request failed. */
+  violationsUnavailable?: boolean;
 }) {
   return (
     <div className="relative left-1/2 h-[280px] w-screen -translate-x-1/2 overflow-hidden sm:h-[320px] lg:h-[360px]">
@@ -37,7 +50,7 @@ export function TripHero({
         <>
           <Image
             src={trip.imageUrl}
-            alt={`${trip.destination} destination photo`}
+            alt={`${trip.destinationLabel} destination photo`}
             fill
             sizes="100vw"
             priority
@@ -63,10 +76,10 @@ export function TripHero({
         <div className="flex flex-col gap-1">
           <p className="flex items-center gap-1 text-xs font-medium tracking-wide text-white/80 uppercase">
             <MapPin className="size-3.5" />
-            {trip.name}
+            {trip.title}
           </p>
           <h1 className="text-3xl font-semibold text-balance drop-shadow-sm sm:text-4xl">
-            Trip to {trip.destination}
+            Trip to {trip.destinationLabel}
           </h1>
           <p className="text-sm text-white/90 sm:text-base">
             {tripDate(trip.startDate, trip.ianaZone)} –{" "}
@@ -74,17 +87,31 @@ export function TripHero({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <TravelerAvatars travelers={travelers} />
+          {participants === undefined ? (
+            <Skeleton className="size-6 rounded-full bg-white/30" />
+          ) : (
+            <TravelerAvatars travelers={participants} />
+          )}
           {/*
-            Solid white chip regardless of severity color — a translucent
-            badge (the default bg-destructive/10 etc.) would pick up the
-            photo behind it and lose contrast; this must stay legible no
-            matter what's under it, since it's the point of the product.
+            Solid white chips regardless of severity color: a translucent
+            badge would pick up the photo or gradient behind it and lose
+            contrast, and these are the point of the product. The status chip
+            is the API's own.
           */}
-          <ViolationSummary
-            violations={trip.violations}
-            badgeClassName="bg-white/95 shadow-sm"
-          />
+          <span className="rounded-full bg-white/95 px-2.5 py-0.5 text-xs font-medium text-foreground shadow-sm">
+            {TRIP_STATUS_LABEL[trip.status]}
+          </span>
+          {violations && (
+            <span data-hero-violations>
+              <ViolationSummary
+                violations={violations}
+                badgeClassName="bg-white/95 shadow-sm"
+              />
+            </span>
+          )}
+          {violationsUnavailable && (
+            <span className="text-xs text-white/90">Alerts unavailable</span>
+          )}
         </div>
       </div>
     </div>

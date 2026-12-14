@@ -1,4 +1,7 @@
-import type { BookingType, ViolationSeverity } from "@/lib/api/types";
+import type {
+  BookingType,
+  ViolationSeverity,
+} from "@/lib/api/http/adapters/booking";
 import { bookingTypeLabel } from "@/lib/bookings";
 import {
   BOOKING_TYPE_MARKER_COLOR,

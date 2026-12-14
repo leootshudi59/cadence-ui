@@ -177,7 +177,17 @@ async function main(): Promise<void> {
 
   // Generated from the committed snapshot file, not from the in-memory
   // document, so what is committed is exactly what the types were built from.
-  const ast = await openapiTS(pathToFileURL(SNAPSHOT_PATH));
+  //
+  // defaultNonNullable: false — openapi-typescript's default (true) turns every
+  // property that has a `default` into a REQUIRED one, which is wrong for a
+  // request body: the API fills a defaulted field in, so a client may omit it
+  // (e.g. a trip's `status`, a profile's `locale`). The snapshot already lists
+  // exactly the required fields of each request DTO; this just stops the
+  // generator from overriding it. Response DTOs list every field as required,
+  // so they are unaffected.
+  const ast = await openapiTS(pathToFileURL(SNAPSHOT_PATH), {
+    defaultNonNullable: false,
+  });
   await mkdir(path.dirname(SCHEMA_PATH), { recursive: true });
   await writeFile(SCHEMA_PATH, SCHEMA_HEADER + astToString(ast));
   console.log("gen:api: wrote lib/api/generated/schema.ts");

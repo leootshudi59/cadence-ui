@@ -1,18 +1,8 @@
 import { dateKey, eachDayBetween, fromLocal } from "@/lib/time";
-import type { Booking, BookingType } from "@/lib/api/types";
 
-const BOOKING_TYPE_LABEL: Record<BookingType, string> = {
-  flight: "Flight",
-  train: "Train",
-  lodging: "Lodging",
-  restaurant: "Restaurant",
-  activity: "Activity",
-  transport: "Transport",
-};
-
-export function bookingTypeLabel(type: BookingType): string {
-  return BOOKING_TYPE_LABEL[type];
-}
+// The booking type's label now lives with the adapters (the one place that
+// knows the API's types); re-exported so existing imports keep working.
+export { bookingTypeLabel } from "@/lib/api/http/adapters/booking";
 
 /** "Europe/Helsinki" -> "Helsinki" — a short display label, not a computation. */
 export function formatZoneLabel(ianaZone: string): string {
@@ -21,34 +11,46 @@ export function formatZoneLabel(ianaZone: string): string {
 
 export type BookingSpanPosition = "single" | "start" | "continuation" | "end";
 
+/** What a day span needs from a booking: its local times and their zones. */
+interface BookingSpan {
+  startLocal: string;
+  ianaZone: string;
+  endLocal?: string | null | undefined;
+  endIanaZone?: string | null | undefined;
+}
+
 /**
  * Every calendar day, in `anchorZone`, that a booking's span touches, from
  * start to end inclusive — e.g. a hotel booked from the 5th to the 8th
  * touches four days, not just the 5th. `anchorZone` should be the trip's
- * own zone (see the day-grouping comment in app/trips/[id]/page.tsx), so a
- * booking lands on the destination's calendar days regardless of which
- * zone it happens to be recorded in.
+ * own zone (see lib/trip-day-grouping.ts), so a booking lands on the
+ * destination's calendar days regardless of which zone it happens to be
+ * recorded in. An end that would fall before the start is read as no end.
  */
-export function bookingDayKeys(booking: Booking, anchorZone: string): string[] {
+export function bookingDayKeys(
+  booking: BookingSpan,
+  anchorZone: string,
+): string[] {
   const start = fromLocal({
     local: booking.startLocal,
     ianaZone: booking.ianaZone,
   }).setZone(anchorZone);
+  const startKey = dateKey(start);
 
   if (!booking.endLocal) {
-    return [dateKey(start)];
+    return [startKey];
   }
 
   const end = fromLocal({
     local: booking.endLocal,
     ianaZone: booking.endIanaZone ?? booking.ianaZone,
   }).setZone(anchorZone);
-
-  const startKey = dateKey(start);
   const endKey = dateKey(end);
-  return startKey === endKey
-    ? [startKey]
-    : eachDayBetween(startKey, endKey, anchorZone).map(dateKey);
+
+  if (endKey <= startKey) {
+    return [startKey];
+  }
+  return eachDayBetween(startKey, endKey, anchorZone).map(dateKey);
 }
 
 /** Where `dayKeyValue` falls within a booking's span — drives start/continuation/end styling. */

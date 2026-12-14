@@ -1,4 +1,8 @@
-import type { Booking, Person, Violation } from "@/lib/api/types";
+import type {
+  BookingView,
+  ViolationView,
+} from "@/lib/api/http/adapters/booking";
+import { UNKNOWN_TRAVELER_NAME } from "@/lib/api/http/adapters/trip";
 import type { BookingSpanPosition } from "@/lib/bookings";
 import { ViolationItem } from "@/components/violations/violation-item";
 import { worstSeverity } from "@/components/violations/severity-style";
@@ -8,20 +12,21 @@ export function DaySection({
   title,
   bookings,
   violations,
-  travelersById,
+  travelerNames,
   onBookingClick,
 }: {
   /** A formatted calendar date for a day section, or a label like "Unscheduled". */
   title: string;
-  bookings: { booking: Booking; position: BookingSpanPosition }[];
-  /** Violations whose relatedBookingIds touch at least one of this section's bookings. */
-  violations: Violation[];
-  travelersById: Map<string, Person>;
+  bookings: { booking: BookingView; position: BookingSpanPosition }[];
+  /** The violations PLACED in this section (each violation is placed once). */
+  violations: readonly ViolationView[];
+  /** Traveler id -> name, for the ones the account can read. */
+  travelerNames: ReadonlyMap<string, string>;
   /** Opens the booking detail sheet when set. */
-  onBookingClick?: ((booking: Booking) => void) | undefined;
+  onBookingClick?: ((booking: BookingView) => void) | undefined;
 }) {
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2" data-day-title={title}>
       <h3 className="text-sm font-semibold text-muted-foreground">{title}</h3>
 
       {bookings.length === 0 ? (
@@ -53,7 +58,7 @@ export function DaySection({
               key={`${violation.ruleId}-${violation.affectedTravelers.join(",")}-${index}`}
               violation={violation}
               travelerNames={violation.affectedTravelers.map(
-                (id) => travelersById.get(id)?.name ?? id,
+                (id) => travelerNames.get(id) ?? UNKNOWN_TRAVELER_NAME,
               )}
             />
           ))}

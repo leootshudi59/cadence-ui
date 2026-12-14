@@ -1,6 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import type { ViolationSeverity } from "@/lib/api/types";
+import type { ViolationSeverity } from "@/lib/api/http/adapters/booking";
 import { SEVERITY_STYLES } from "./severity-style";
 
 export function SeverityBadge({

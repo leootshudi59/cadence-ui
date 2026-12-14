@@ -1,4 +1,7 @@
-import type { BookingType, ViolationSeverity } from "@/lib/api/types";
+import type {
+  BookingType,
+  ViolationSeverity,
+} from "@/lib/api/http/adapters/booking";
 
 /**
  * Marker colors for the trip map (components/trips/trip-map.tsx). Kept as
