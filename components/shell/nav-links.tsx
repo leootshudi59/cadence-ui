@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Plane,
@@ -12,6 +11,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/components/auth/use-auth";
+import { AppLink } from "@/components/shell/app-link";
 import { Badge } from "@/components/ui/badge";
 import { CURRENT_PERSON_ID } from "@/lib/api/client";
 import {
@@ -53,6 +54,28 @@ function useInboxUnreadCount(): number {
 }
 
 /**
+ * The inbox badge, as its OWN component so that its three queries only exist
+ * while a session does. It is mounted only for a signed-in user: when the
+ * session ends, the badge unmounts and the query cache can be cleared for
+ * good (a mounted query would be rebuilt right after the clear, step 48).
+ */
+function InboxUnreadBadge({ variant }: { variant: "bar" | "sheet" }) {
+  const unreadCount = useInboxUnreadCount();
+  if (unreadCount === 0) return null;
+  return (
+    <Badge
+      variant="secondary"
+      className={cn(
+        "h-4.5 min-w-4.5 px-1",
+        variant === "bar" && "bg-white text-primary-700",
+      )}
+    >
+      {unreadCount}
+    </Badge>
+  );
+}
+
+/**
  * `bar`: horizontal, white-on-coral text for the top nav bar (desktop).
  * `sheet`: vertical, light-surface text for the mobile hamburger sheet —
  * the coral bar's white-on-white active state doesn't work on a light
@@ -66,7 +89,7 @@ export function NavLinks({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  const inboxUnreadCount = useInboxUnreadCount();
+  const { status } = useAuth();
 
   return (
     <div
@@ -76,9 +99,8 @@ export function NavLinks({
     >
       {navItems.map(({ href, label, icon: Icon }) => {
         const isActive = pathname === href;
-        const unreadCount = href === "/inbox" ? inboxUnreadCount : 0;
         return (
-          <Link
+          <AppLink
             key={href}
             href={href}
             onClick={onNavigate}
@@ -96,18 +118,10 @@ export function NavLinks({
           >
             <Icon className="size-4" />
             {label}
-            {unreadCount > 0 && (
-              <Badge
-                variant="secondary"
-                className={cn(
-                  "h-4.5 min-w-4.5 px-1",
-                  variant === "bar" && "bg-white text-primary-700",
-                )}
-              >
-                {unreadCount}
-              </Badge>
+            {href === "/inbox" && status === "authenticated" && (
+              <InboxUnreadBadge variant={variant} />
             )}
-          </Link>
+          </AppLink>
         );
       })}
     </div>

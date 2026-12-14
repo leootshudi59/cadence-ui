@@ -1,3 +1,4 @@
+import { AuthGate } from "@/components/auth/auth-gate";
 import { TopNav } from "@/components/shell/top-nav";
 
 /**
@@ -18,7 +19,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <TopNav />
       <main className="flex-1">
         <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
-          {children}
+          <AuthGate>{children}</AuthGate>
         </div>
       </main>
     </div>

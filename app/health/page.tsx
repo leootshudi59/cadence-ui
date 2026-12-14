@@ -11,6 +11,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/states/error-state";
+import { SignedInCheck } from "@/components/health/signed-in-check";
 import { ApiError } from "@/lib/api/http/errors";
 import { useHealthQuery } from "@/lib/api/http/health";
 import { formatDateTime, fromIso } from "@/lib/time";
@@ -110,6 +111,8 @@ export default function HealthPage() {
           </CardContent>
         </Card>
       )}
+
+      <SignedInCheck />
     </div>
   );
 }
