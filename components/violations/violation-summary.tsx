@@ -1,4 +1,7 @@
-import type { Violation } from "@/lib/api/types";
+import type {
+  ViolationSeverity,
+  ViolationView,
+} from "@/lib/api/http/adapters/booking";
 import { SeverityBadge } from "./severity-badge";
 import { SEVERITY_RANK } from "./severity-style";
 
@@ -7,11 +10,11 @@ export function ViolationSummary({
   violations,
   badgeClassName,
 }: {
-  violations: Violation[];
+  violations: readonly ViolationView[];
   /** Override each badge's background/text, e.g. a solid chip over a photo hero. */
   badgeClassName?: string;
 }) {
-  const counts = new Map<Violation["severity"], number>();
+  const counts = new Map<ViolationSeverity, number>();
   for (const violation of violations) {
     counts.set(violation.severity, (counts.get(violation.severity) ?? 0) + 1);
   }

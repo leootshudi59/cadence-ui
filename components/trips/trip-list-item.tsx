@@ -1,13 +1,15 @@
 "use client";
 
 import type { TravelerDto, TripView } from "@/lib/api/http/adapters/trip";
+import { useTripViolationsQuery } from "@/lib/api/http/bookings";
 import { useTripParticipantsQuery } from "@/lib/api/http/trips";
 import { TripCard } from "./trip-card";
 
 /**
- * One card of the list, with its participants. The list endpoint carries none,
- * so each card reads its own trip's participants (one request per trip: a
- * known cost of the current API, see CADENCE.md step 49).
+ * One card of the list, with its participants and its alerts. The list
+ * endpoint carries neither, so each card reads its own trip's participants
+ * and violations (two requests per trip: a known cost of the current API, a
+ * batch route is next step 77 in CADENCE.md).
  */
 export function TripListItem({
   trip,
@@ -21,11 +23,14 @@ export function TripListItem({
     trip.id,
     travelers,
   );
+  const violationsQuery = useTripViolationsQuery(trip.id);
   return (
     <TripCard
       trip={trip}
       participants={participants}
       participantsUnavailable={isError}
+      violations={violationsQuery.data}
+      violationsUnavailable={violationsQuery.isError}
     />
   );
 }

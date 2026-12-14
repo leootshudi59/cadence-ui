@@ -1,12 +1,16 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import type { Trip, ViolationSeverity } from "@/lib/api/types";
-import {
-  SEVERITY_STYLES,
-  worstSeverity,
-} from "@/components/violations/severity-style";
+import type { ViolationSeverity } from "@/lib/api/http/adapters/booking";
+import { SEVERITY_STYLES } from "@/components/violations/severity-style";
 
 const MAX_CHIPS = 3;
+
+/** A trip as a calendar chip: its name and its worst alert (none while unknown). */
+export interface CalendarChipTrip {
+  id: string;
+  title: string;
+  severity?: ViolationSeverity | undefined;
+}
 
 interface BaseProps {
   dayNumber: number;
@@ -16,7 +20,7 @@ interface BaseProps {
 
 interface TripsCellProps extends BaseProps {
   /** /calendar's multi-trip month view: a chip per trip touching this day. */
-  trips: Trip[];
+  trips: readonly CalendarChipTrip[];
   hasBookings?: undefined;
 }
 
@@ -27,6 +31,8 @@ interface TripDayCellProps extends BaseProps {
   severity?: ViolationSeverity | undefined;
   /** Present only for days that belong to the trip — scrolls to that day's section. */
   onClick?: (() => void) | undefined;
+  /** "YYYY-MM-DD" of this cell, for tests and tooling. */
+  dayKey?: string | undefined;
 }
 
 export function CalendarDayCell(props: TripsCellProps | TripDayCellProps) {
@@ -57,12 +63,13 @@ export function CalendarDayCell(props: TripsCellProps | TripDayCellProps) {
         {dayNumberBadge}
         <div className="flex flex-col gap-1">
           {shown.map((trip) => {
-            const severity = worstSeverity(trip.violations);
+            const severity = trip.severity;
             return (
               <Link
                 key={trip.id}
                 href={`/trips/${trip.id}`}
-                title={trip.name}
+                title={trip.title}
+                data-severity={severity ?? "none"}
                 className={cn(
                   "truncate rounded px-1.5 py-0.5 text-[11px] font-medium",
                   severity
@@ -70,7 +77,7 @@ export function CalendarDayCell(props: TripsCellProps | TripDayCellProps) {
                     : "bg-secondary text-secondary-foreground",
                 )}
               >
-                {trip.name}
+                {trip.title}
               </Link>
             );
           })}
@@ -91,6 +98,8 @@ export function CalendarDayCell(props: TripsCellProps | TripDayCellProps) {
   return (
     <button
       type="button"
+      data-day-key={props.dayKey}
+      data-severity={props.severity ?? "none"}
       onClick={props.onClick}
       disabled={!props.onClick}
       className={cn(

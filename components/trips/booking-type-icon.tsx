@@ -6,7 +6,7 @@ import {
   UtensilsCrossed,
   Ticket,
 } from "lucide-react";
-import type { BookingType } from "@/lib/api/types";
+import type { BookingType } from "@/lib/api/http/adapters/booking";
 
 /**
  * Renders the icon for a booking type directly (rather than resolving to a

@@ -7,6 +7,8 @@ import {
   type TripView,
 } from "@/lib/api/http/adapters/trip";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { ViolationView } from "@/lib/api/http/adapters/booking";
+import { ViolationSummary } from "@/components/violations/violation-summary";
 import { TravelerAvatars } from "./traveler-avatars";
 
 function tripDate(dateOnly: string, ianaZone: string) {
@@ -31,10 +33,16 @@ function tripDate(dateOnly: string, ianaZone: string) {
 export function TripHero({
   trip,
   participants,
+  violations,
+  violationsUnavailable = false,
 }: {
   trip: TripView;
   /** undefined while they load */
   participants: readonly ParticipantView[] | undefined;
+  /** The trip's alerts; undefined while they load. */
+  violations?: readonly ViolationView[] | undefined;
+  /** The alerts request failed. */
+  violationsUnavailable?: boolean;
 }) {
   return (
     <div className="relative left-1/2 h-[280px] w-screen -translate-x-1/2 overflow-hidden sm:h-[320px] lg:h-[360px]">
@@ -85,14 +93,25 @@ export function TripHero({
             <TravelerAvatars travelers={participants} />
           )}
           {/*
-            The API's own status, as a solid white chip: legible over any photo
-            or gradient. (The violation summary, which used to sit here, comes
-            back with real alerts in F2b: an empty list would read as "all
-            clear" when nothing has been checked.)
+            Solid white chips regardless of severity color: a translucent
+            badge would pick up the photo or gradient behind it and lose
+            contrast, and these are the point of the product. The status chip
+            is the API's own.
           */}
           <span className="rounded-full bg-white/95 px-2.5 py-0.5 text-xs font-medium text-foreground shadow-sm">
             {TRIP_STATUS_LABEL[trip.status]}
           </span>
+          {violations && (
+            <span data-hero-violations>
+              <ViolationSummary
+                violations={violations}
+                badgeClassName="bg-white/95 shadow-sm"
+              />
+            </span>
+          )}
+          {violationsUnavailable && (
+            <span className="text-xs text-white/90">Alerts unavailable</span>
+          )}
         </div>
       </div>
     </div>

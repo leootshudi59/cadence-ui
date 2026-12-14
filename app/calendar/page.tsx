@@ -4,7 +4,8 @@ import { useState } from "react";
 import { ChevronLeft, ChevronRight, CalendarOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useTripsQuery } from "@/lib/api/queries";
+import { useTripsWorstSeverities } from "@/lib/api/http/bookings";
+import { useTripsQuery } from "@/lib/api/http/trips";
 import {
   browserZone,
   dateKey,
@@ -36,6 +37,12 @@ export default function CalendarPage() {
     now("utc").startOf("month"),
   );
   const tripsQuery = useTripsQuery();
+  const trips = tripsQuery.data ?? [];
+  // The worst alert of each trip, for the chips' colour.
+  const { severities } = useTripsWorstSeverities(trips.map((trip) => trip.id));
+  const severityByTripId = new Map(
+    trips.map((trip, index) => [trip.id, severities[index]?.severity] as const),
+  );
 
   // Event zones and the viewer's zone answer different questions: which
   // day a booking falls on belongs to the place it happens, but "today" —
@@ -48,7 +55,6 @@ export default function CalendarPage() {
     gridStart.plus({ days: i }),
   );
 
-  const trips = tripsQuery.data ?? [];
   const gridStartKey = dateKey(gridStart);
   const gridEndKey = dateKey(gridStart.plus({ days: GRID_WEEKS * 7 - 1 }));
   const tripsThisGrid = trips.some(
@@ -86,7 +92,7 @@ export default function CalendarPage() {
         </div>
       </div>
 
-      {tripsQuery.isLoading && (
+      {tripsQuery.isPending && (
         <div className="grid grid-cols-7 border-t border-l border-border">
           {Array.from({ length: GRID_WEEKS * 7 }, (_, i) => (
             <div
@@ -99,14 +105,14 @@ export default function CalendarPage() {
         </div>
       )}
 
-      {!tripsQuery.isLoading && tripsQuery.error && (
+      {tripsQuery.isError && (
         <ErrorState
-          message={tripsQuery.error.message}
+          message="We could not load your trips. Try again in a moment."
           onRetry={() => void tripsQuery.refetch()}
         />
       )}
 
-      {!tripsQuery.isLoading && !tripsQuery.error && trips.length === 0 && (
+      {tripsQuery.isSuccess && trips.length === 0 && (
         <EmptyState
           icon={CalendarOff}
           title="No trips to show"
@@ -114,7 +120,7 @@ export default function CalendarPage() {
         />
       )}
 
-      {!tripsQuery.isLoading && !tripsQuery.error && trips.length > 0 && (
+      {tripsQuery.isSuccess && trips.length > 0 && (
         <div className="flex flex-col gap-2">
           {!tripsThisGrid && (
             <p className="text-sm text-muted-foreground">
@@ -146,7 +152,11 @@ export default function CalendarPage() {
                     dayNumber={day.day}
                     isCurrentMonth={day.month === monthCursor.month}
                     isToday={dayKeyValue === today}
-                    trips={dayTrips}
+                    trips={dayTrips.map((trip) => ({
+                      id: trip.id,
+                      title: trip.title,
+                      severity: severityByTripId.get(trip.id),
+                    }))}
                   />
                 );
               })}

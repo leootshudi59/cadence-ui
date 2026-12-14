@@ -2,7 +2,7 @@
 
 import { CalendarDayCell } from "@/components/calendar/calendar-day-cell";
 import { worstSeverity } from "@/components/violations/severity-style";
-import type { Violation } from "@/lib/api/types";
+import type { ViolationView } from "@/lib/api/http/adapters/booking";
 import { dateKey, formatMonth, type Instant } from "@/lib/time";
 
 const WEEKDAY_LABELS = ["M", "T", "W", "T", "F", "S", "S"];
@@ -34,7 +34,7 @@ export function TripMiniCalendar({
   days: Instant[];
   /** dateKeys touched by at least one booking's span. */
   bookingDayKeys: Set<string>;
-  violationsByPlace: Map<string, Violation[]>;
+  violationsByPlace: ReadonlyMap<string, readonly ViolationView[]>;
   onDayClick: (dayKey: string) => void;
 }) {
   if (days.length === 0) {
@@ -95,6 +95,7 @@ export function TripMiniCalendar({
             return (
               <CalendarDayCell
                 key={key}
+                dayKey={key}
                 dayNumber={day.day}
                 isCurrentMonth={isTripDay}
                 hasBookings={bookingDayKeys.has(key)}

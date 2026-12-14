@@ -16,6 +16,11 @@ import {
   type ParticipantView,
   type TripView,
 } from "@/lib/api/http/adapters/trip";
+import {
+  worstSeverity,
+  type ViolationView,
+} from "@/lib/api/http/adapters/booking";
+import { SeverityBadge } from "@/components/violations/severity-badge";
 import { TravelerAvatars } from "./traveler-avatars";
 import { TripImageBanner } from "./trip-image-banner";
 
@@ -25,20 +30,31 @@ function tripDate(dateOnly: string, ianaZone: string) {
 
 /**
  * One trip of the real list. `participants` is undefined while they load (a
- * small placeholder keeps the card's height), and no violation badge is shown
- * yet: an empty list would read as "all clear" when nothing has been checked
- * here (alerts arrive with the bookings, F2b).
+ * small placeholder keeps the card's height). The badge is the trip's WORST
+ * alert and how many of that severity there are; nothing is shown for a trip
+ * with none, and nothing while they are still loading, so a missing badge
+ * never stands for "not checked yet".
  */
 export function TripCard({
   trip,
   participants,
   participantsUnavailable = false,
+  violations,
+  violationsUnavailable = false,
 }: {
   trip: TripView;
   participants: readonly ParticipantView[] | undefined;
   /** The participants request failed: say so instead of showing nobody. */
   participantsUnavailable?: boolean;
+  /** undefined while they load. */
+  violations?: readonly ViolationView[] | undefined;
+  /** The alerts request failed: say so instead of showing nothing. */
+  violationsUnavailable?: boolean;
 }) {
+  const worst = violations ? worstSeverity(violations) : undefined;
+  const worstCount = worst
+    ? violations?.filter((v) => v.severity === worst).length
+    : undefined;
   // A trip is past once its destination-local end date has elapsed — judged
   // in the place's own zone, never the viewer's.
   const isPast = trip.endDate < dateKey(now(trip.ianaZone));
@@ -88,6 +104,15 @@ export function TripCard({
             ) : (
               <TravelerAvatars travelers={participants} />
             )}
+            {violationsUnavailable ? (
+              <span className="text-xs text-muted-foreground">
+                Alerts unavailable
+              </span>
+            ) : worst ? (
+              <span data-trip-worst-severity={worst}>
+                <SeverityBadge severity={worst} count={worstCount} />
+              </span>
+            ) : null}
           </div>
         </CardContent>
       </Card>

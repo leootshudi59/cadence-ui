@@ -1,15 +1,13 @@
 import { Plane } from "lucide-react";
 import { formatZoneLabel } from "@/lib/bookings";
-import {
-  CHECK_IN_STATUS_LABEL,
-  layoverBetweenSegments,
-} from "@/lib/flight-details";
+import { CHECK_IN_STATUS_LABEL, layoverBetweenLegs } from "@/lib/flight-view";
 import { formatDateTime, formatDuration, fromLocal } from "@/lib/time";
+import { UNKNOWN_TRAVELER_NAME } from "@/lib/api/http/adapters/trip";
 import type {
-  FlightAirportEndpoint,
-  FlightDetails,
-  FlightSegment,
-} from "@/lib/api/types";
+  FlightDetailsView,
+  FlightEndpointView,
+  FlightLegView,
+} from "@/lib/api/http/adapters/booking";
 
 /**
  * Missing optional fields (gate, seat, terminal, ...) always render as this
@@ -24,7 +22,7 @@ function EndpointBlock({
   endpoint,
   label,
 }: {
-  endpoint: FlightAirportEndpoint;
+  endpoint: FlightEndpointView;
   label: string;
 }) {
   // Every time below is shown in THIS airport's own zone — an Instant
@@ -71,9 +69,11 @@ function EndpointBlock({
 function SegmentCard({
   segment,
   index,
+  travelerNames,
 }: {
-  segment: FlightSegment;
+  segment: FlightLegView;
   index: number;
+  travelerNames: ReadonlyMap<string, string>;
 }) {
   const checkInInstant =
     segment.checkInOpensLocal && segment.departure.ianaZone
@@ -131,11 +131,16 @@ function SegmentCard({
           <div className="flex flex-col divide-y divide-border rounded-lg ring-1 ring-border">
             {segment.travelers.map((travelerDetails, travelerIndex) => (
               <div
-                key={travelerDetails.traveler?.id ?? travelerIndex}
+                key={travelerDetails.travelerId ?? travelerIndex}
                 className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-sm"
               >
                 <span className="min-w-24 font-medium">
-                  {travelerDetails.traveler?.name ?? <Gap>Unassigned</Gap>}
+                  {travelerDetails.travelerId === null ? (
+                    <Gap>Unassigned</Gap>
+                  ) : (
+                    (travelerNames.get(travelerDetails.travelerId) ??
+                    UNKNOWN_TRAVELER_NAME)
+                  )}
                 </span>
                 <span className="text-xs text-muted-foreground">
                   Seat: {travelerDetails.seat || <Gap>not assigned yet</Gap>}
@@ -168,32 +173,36 @@ function LayoverRow({
   arrivingSegment,
   departingSegment,
 }: {
-  arrivingSegment: FlightSegment;
-  departingSegment: FlightSegment;
+  arrivingSegment: FlightLegView;
+  departingSegment: FlightLegView;
 }) {
-  const layover = layoverBetweenSegments(arrivingSegment, departingSegment);
+  const layover = layoverBetweenLegs(arrivingSegment, departingSegment);
   const place =
     arrivingSegment.arrival.city ||
     arrivingSegment.arrival.iataCode ||
     "this stop";
   return (
-    <p className="rounded-lg bg-muted px-3 py-1.5 text-center text-xs text-muted-foreground">
-      {layover ? (
-        <>
-          Layover in {place}:{" "}
-          <span className="font-medium text-foreground">
-            {formatDuration(layover)}
-          </span>
-        </>
-      ) : (
-        `Layover in ${place} — times not recorded on both sides yet`
-      )}
+    <p
+      className="rounded-lg bg-muted px-3 py-1.5 text-center text-xs text-muted-foreground"
+      data-layover
+    >
+      Layover in {place}:{" "}
+      <span className="font-medium text-foreground">
+        {formatDuration(layover)}
+      </span>
     </p>
   );
 }
 
 /** Renders a flight booking's FlightDetails — one card per leg, a layover row between legs, per-traveler seats/baggage inside each. */
-export function FlightDetailView({ details }: { details: FlightDetails }) {
+export function FlightDetailView({
+  details,
+  travelerNames,
+}: {
+  details: FlightDetailsView;
+  /** Traveler id -> name, for the ones the account can read. */
+  travelerNames: ReadonlyMap<string, string>;
+}) {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-xs text-muted-foreground">
@@ -217,7 +226,11 @@ export function FlightDetailView({ details }: { details: FlightDetails }) {
                 departingSegment={segment}
               />
             )}
-            <SegmentCard segment={segment} index={index} />
+            <SegmentCard
+              segment={segment}
+              index={index}
+              travelerNames={travelerNames}
+            />
           </div>
         );
       })}

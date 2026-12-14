@@ -1,7 +1,11 @@
 import { cn } from "@/lib/utils";
 import { formatTime, fromLocal } from "@/lib/time";
 import { formatZoneLabel, type BookingSpanPosition } from "@/lib/bookings";
-import type { Booking, ViolationSeverity } from "@/lib/api/types";
+import {
+  BOOKING_STATUS_LABEL,
+  type BookingView,
+  type ViolationSeverity,
+} from "@/lib/api/http/adapters/booking";
 import { Badge } from "@/components/ui/badge";
 import { SEVERITY_STYLES } from "@/components/violations/severity-style";
 import { BookingTypeIcon } from "@/components/trips/booking-type-icon";
@@ -18,13 +22,13 @@ export function BookingRow({
   position = "single",
   onClick,
 }: {
-  booking: Booking;
+  booking: BookingView;
   /** Highest-severity violation whose relatedBookingIds includes this booking, if any. */
   severity?: ViolationSeverity | undefined;
   /** Where this day falls within a multi-day booking's span — see lib/bookings.bookingDayKeys. */
   position?: BookingSpanPosition;
   /** Opens the booking detail sheet (Tickets, etc.) when set. */
-  onClick?: ((booking: Booking) => void) | undefined;
+  onClick?: ((booking: BookingView) => void) | undefined;
 }) {
   const start = fromLocal({
     local: booking.startLocal,
@@ -37,12 +41,14 @@ export function BookingRow({
       })
     : undefined;
   const crossesZone =
-    booking.endIanaZone && booking.endIanaZone !== booking.ianaZone;
+    booking.endIanaZone !== null && booking.endIanaZone !== booking.ianaZone;
 
   return (
     <div
       role={onClick ? "button" : undefined}
       tabIndex={onClick ? 0 : undefined}
+      data-booking-id={booking.id}
+      data-booking-type={booking.type}
       onClick={onClick ? () => onClick(booking) : undefined}
       onKeyDown={
         onClick
@@ -72,6 +78,11 @@ export function BookingRow({
             <span className="rounded-full bg-muted px-1.5 py-0.5 align-middle text-[10px] font-medium text-muted-foreground">
               {SPAN_LABEL[position]}
             </span>
+          )}
+          {booking.status !== "confirmed" && (
+            <Badge variant="outline">
+              {BOOKING_STATUS_LABEL[booking.status]}
+            </Badge>
           )}
           {booking.needsVerification && (
             <Badge
@@ -104,15 +115,8 @@ export function BookingRow({
         </p>
       </div>
       <div className="text-right text-xs text-muted-foreground">
-        {booking.price !== undefined ? (
-          <span>
-            {booking.price} {booking.currency}
-          </span>
-        ) : (
-          <span className="italic">No price recorded</span>
-        )}
         {booking.confirmationNumber && (
-          <p className="mt-0.5 font-mono">{booking.confirmationNumber}</p>
+          <p className="font-mono">{booking.confirmationNumber}</p>
         )}
       </div>
     </div>

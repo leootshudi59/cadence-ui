@@ -91,11 +91,14 @@ export function toTripViews(dtos: readonly TripDto[]): TripView[] {
     );
 }
 
+export type InviteStatus = ParticipantDto["inviteStatus"];
+
 export interface ParticipantView {
   /** The traveler's id (a participant is a traveler on a trip). */
   id: string;
   name: string;
   role: ParticipantRole;
+  inviteStatus: InviteStatus;
 }
 
 /** Shown when the API does not let the caller read that traveler (see below). */
@@ -119,6 +122,7 @@ export function toParticipantViews(
         ? `${traveler.firstName} ${traveler.lastName}`.trim()
         : UNKNOWN_TRAVELER_NAME,
       role: participant.role,
+      inviteStatus: participant.inviteStatus,
     };
   });
 }
