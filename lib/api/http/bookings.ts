@@ -182,111 +182,42 @@ async function refreshTrip(
   ]);
 }
 
-/** The booking could not be fully set up or changed (see the mutations below). */
-export class BookingSetupError extends Error {
-  constructor(message: string, cause: unknown) {
-    super(message, { cause });
-    this.name = "BookingSetupError";
-  }
-}
-
 /**
- * Creates a booking. A flight carries its travelers in its legs, so that is
- * one call. Any other type is created first and its travelers are assigned
- * one by one (`POST /bookings/{id}/travelers`: creating it does not assign
- * anyone); if an assignment fails the booking is deleted again, so a booking
- * never exists half-assigned (the same all-or-nothing as creating a trip).
+ * Creates a booking: ONE call for every type. A flight carries its travelers
+ * in its legs; any other type sends `travelers` (the API writes the booking
+ * and its assignments in one transaction, so a failure leaves nothing behind
+ * and there is nothing to undo or retry here). A booking with no traveler is
+ * refused by the API (`TRAVELERS_REQUIRED`), and by the form before that.
  */
 export function useCreateBookingMutation(tripId: string) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
 
   return useMutation({
-    mutationFn: async (values: BookingFormValues): Promise<BookingDto> => {
-      const booking = await unwrap(
+    mutationFn: (values: BookingFormValues): Promise<BookingDto> =>
+      unwrap(
         apiClient.POST("/trips/{tripId}/bookings", {
           params: { path: { tripId } },
           body: toCreateBookingBody(values),
         }),
-      );
-
-      if (values.type !== "flight") {
-        try {
-          for (const travelerId of values.travelerIds) {
-            await unwrap(
-              apiClient.POST("/bookings/{bookingId}/travelers", {
-                params: { path: { bookingId: booking.id } },
-                body: { travelerId },
-              }),
-            );
-          }
-        } catch (cause) {
-          const removed = await unwrap(
-            apiClient.DELETE("/trips/{tripId}/bookings/{bookingId}", {
-              params: { path: { tripId, bookingId: booking.id } },
-            }),
-          ).then(
-            () => true,
-            () => false,
-          );
-          throw new BookingSetupError(
-            removed
-              ? "The booking could not be assigned to its travelers, so it was not created. Try again."
-              : "The booking could not be assigned to its travelers and may still appear in the timeline.",
-            cause,
-          );
-        }
-      }
-      return booking;
-    },
+      ),
     onSettled: () => refreshTrip(queryClient, user?.id, tripId),
   });
-}
-
-async function syncAssignments(
-  bookingId: string,
-  travelerIds: readonly string[],
-): Promise<void> {
-  const current = await fetchBookingTravelers(bookingId);
-  const wanted = new Set(travelerIds);
-  const present = new Set(current.map((assignment) => assignment.travelerId));
-
-  // Add first, then remove: a booking is never left with nobody on it.
-  for (const travelerId of travelerIds) {
-    if (!present.has(travelerId)) {
-      await unwrap(
-        apiClient.POST("/bookings/{bookingId}/travelers", {
-          params: { path: { bookingId } },
-          body: { travelerId },
-        }),
-      );
-    }
-  }
-  for (const assignment of current) {
-    if (!wanted.has(assignment.travelerId)) {
-      await unwrap(
-        apiClient.DELETE(
-          "/bookings/{bookingId}/travelers/{bookingTravelerId}",
-          {
-            params: {
-              path: { bookingId, bookingTravelerId: assignment.id },
-            },
-          },
-        ),
-      );
-    }
-  }
 }
 
 export interface UpdateBookingInput {
   booking: BookingView;
   values: BookingFormValues;
+  /** A non-flight's current assignments (read before the form opened), to tell whether the user changed them. */
+  assignments: readonly BookingTravelerDto[];
 }
 
 /**
- * Edits a booking: only the fields that changed (a flight resends its merged
- * legs, which carry its travelers), then, for a non-flight, brings its
- * assignments to the chosen travelers.
+ * Edits a booking with ONE call carrying only what the user changed. Travelers
+ * are sent only when the user changed them (the API leaves assignments alone
+ * otherwise, whatever else is edited); a flight's travelers live in its legs,
+ * which are sent only when a leg, the travelers or the confirmation changed.
+ * Nothing changed, nothing sent.
  */
 export function useUpdateBookingMutation(tripId: string) {
   const queryClient = useQueryClient();
@@ -296,26 +227,16 @@ export function useUpdateBookingMutation(tripId: string) {
     mutationFn: async ({
       booking,
       values,
+      assignments,
     }: UpdateBookingInput): Promise<void> => {
-      const body = toUpdateBookingBody(values, booking);
-      if (Object.keys(body).length > 0) {
-        await unwrap(
-          apiClient.PATCH("/trips/{tripId}/bookings/{bookingId}", {
-            params: { path: { tripId, bookingId: booking.id } },
-            body,
-          }),
-        );
-      }
-      if (booking.type !== "flight") {
-        try {
-          await syncAssignments(booking.id, values.travelerIds);
-        } catch (cause) {
-          throw new BookingSetupError(
-            "The booking was saved, but its travelers could not all be updated. Check the booking and try again.",
-            cause,
-          );
-        }
-      }
+      const body = toUpdateBookingBody(values, booking, assignments);
+      if (Object.keys(body).length === 0) return;
+      await unwrap(
+        apiClient.PATCH("/trips/{tripId}/bookings/{bookingId}", {
+          params: { path: { tripId, bookingId: booking.id } },
+          body,
+        }),
+      );
     },
     onSettled: () => refreshTrip(queryClient, user?.id, tripId),
   });

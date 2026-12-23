@@ -1,7 +1,6 @@
 "use client";
 
 import { Plane } from "lucide-react";
-import { useTravelersQuery } from "@/lib/api/http/profile";
 import { useTripsQuery } from "@/lib/api/http/trips";
 import { TripCardSkeleton } from "@/components/trips/trip-card";
 import { TripListItem } from "@/components/trips/trip-list-item";
@@ -14,8 +13,6 @@ import { EmptyState } from "@/components/states/empty-state";
 // (The calendar, expenses... still read the mocks; nothing here does.)
 export default function TripsPage() {
   const tripsQuery = useTripsQuery();
-  // Names for the participants' avatars; already loaded by the profile gate.
-  const travelersQuery = useTravelersQuery();
 
   return (
     <div className="flex flex-col gap-6 py-6">
@@ -61,11 +58,7 @@ export default function TripsPage() {
             data-trips-state="list"
           >
             {tripsQuery.data.map((trip) => (
-              <TripListItem
-                key={trip.id}
-                trip={trip}
-                travelers={travelersQuery.data}
-              />
+              <TripListItem key={trip.id} trip={trip} />
             ))}
           </div>
         ))}

@@ -64,6 +64,11 @@ export type FlightCheckInStatus = NonNullable<
 
 // --- bookings --------------------------------------------------------------
 
+export interface Coordinates {
+  lat: number;
+  lng: number;
+}
+
 export interface BookingView {
   id: string;
   tripId: string;
@@ -88,18 +93,26 @@ export interface BookingView {
   /** Set only for a flight. */
   flight: FlightDetailsView | null;
   /**
-   * Always null: a booking response carries only place IDS (`startPlaceId`,
-   * `endPlaceId`) and the API has no endpoint to turn them into coordinates.
-   * Never filled in from anywhere else, so the trip map has nothing to plot
-   * until the API returns them (CADENCE.md step 50, next step 77).
+   * Where each END of the booking is, exactly as the API returned it
+   * (`startCoordinates` / `endCoordinates`: a place's own coordinates, else the
+   * ones the caller gave for a point with no place; a flight gives its first
+   * departure's and last arrival's airports). Null when the API has none:
+   * nothing is ever filled in from anywhere else.
    */
-  coordinates: { lat: number; lng: number } | null;
+  startCoordinates: Coordinates | null;
+  endCoordinates: Coordinates | null;
 }
 
 const LOCAL_FORMAT = "yyyy-LL-dd'T'HH:mm:ss";
 
 function localAt(instantIso: string, ianaZone: string): string {
   return fromIso(instantIso, ianaZone).toFormat(LOCAL_FORMAT);
+}
+
+function toCoordinates(
+  dto: BookingDto["startCoordinates"],
+): Coordinates | null {
+  return dto === null ? null : { lat: dto.latitude, lng: dto.longitude };
 }
 
 export function toBookingView(dto: BookingDto): BookingView {
@@ -120,7 +133,8 @@ export function toBookingView(dto: BookingDto): BookingView {
         : null,
     endIanaZone: dto.endAt !== null ? dto.endIanaZone : null,
     flight: dto.details?.type === "flight" ? dto.details : null,
-    coordinates: null,
+    startCoordinates: toCoordinates(dto.startCoordinates),
+    endCoordinates: toCoordinates(dto.endCoordinates),
   };
 }
 

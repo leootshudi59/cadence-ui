@@ -2,8 +2,10 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus } from "lucide-react";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
+import { TripFormFields } from "@/components/trips/trip-form-fields";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,35 +16,12 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { ApiError } from "@/lib/api/http/errors";
-import { useBootstrap } from "@/lib/api/http/profile";
-import {
-  TripSetupError,
-  isUnplaceableDestination,
-  useCreateTripMutation,
-} from "@/lib/api/http/trips";
+import { Form } from "@/components/ui/form";
+import { tripFieldFor } from "@/lib/api/http/adapters/trip-input";
+import { placeApiError } from "@/lib/api/http/error-messages";
+import { useCreateTripMutation } from "@/lib/api/http/trips";
 import { tripFormSchema, type TripFormValues } from "@/lib/schemas/trip-form";
-
-function failureMessage(error: unknown): string {
-  if (error instanceof TripSetupError) return error.message;
-  if (error instanceof ApiError && error.kind === "network") {
-    return "Could not reach the server. Check your connection and retry.";
-  }
-  if (error instanceof ApiError && error.kind === "rate_limited") {
-    return "Too many attempts. Try again later.";
-  }
-  return "We could not create the trip. Try again.";
-}
+import { ONBOARDING_PATH } from "@/lib/session/config";
 
 const EMPTY: TripFormValues = {
   title: "",
@@ -52,22 +31,24 @@ const EMPTY: TripFormValues = {
 };
 
 /**
- * "New trip" on the real API. The destination is an airport code, because
- * that is what the API can resolve today (place search comes later): the API
- * answers with the city, country and time zone, which the new trip's card then
- * shows. An unplaceable code is a 422, shown on the destination field.
+ * "New trip" on the real API: ONE request. The destination is an airport code,
+ * because that is what a person can type today (place search comes later): the
+ * API answers with the city, country and time zone, and adds the owner as a
+ * participant itself. Every refusal is read from the API's `code` and `field`
+ * (lib/api/http/error-messages.ts): an unknown airport lands on the
+ * destination, a reversed range on the end date. An account with no traveler
+ * of its own (`TRAVELER_REQUIRED`) is sent to the profile setup.
  */
 export function NewTripDialog() {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const bootstrap = useBootstrap();
-  const createTrip = useCreateTripMutation(
-    bootstrap.status === "complete" ? bootstrap.ownTraveler.id : undefined,
-  );
+  const createTrip = useCreateTripMutation();
+  const schema = useMemo(() => tripFormSchema(), []);
 
   const form = useForm<TripFormValues>({
-    resolver: zodResolver(tripFormSchema),
+    resolver: zodResolver(schema),
     defaultValues: EMPTY,
   });
 
@@ -83,21 +64,21 @@ export function NewTripDialog() {
   async function onSubmit(values: TripFormValues) {
     setFormError(null);
     try {
-      await createTrip.mutateAsync({
-        title: values.title,
-        iataCode: values.destination,
-        startDate: values.startDate,
-        endDate: values.endDate,
-      });
+      await createTrip.mutateAsync(values);
       onOpenChange(false);
     } catch (error) {
-      if (isUnplaceableDestination(error)) {
-        form.setError("destination", {
-          message: "We couldn't place this destination",
-        });
-      } else {
-        setFormError(failureMessage(error));
+      const placed = placeApiError({
+        error,
+        fallback: "We could not create the trip. Try again.",
+        fieldFor: (path) => tripFieldFor(path),
+        setFieldError: (field, message) => form.setError(field, { message }),
+      });
+      if (placed.code === "TRAVELER_REQUIRED") {
+        onOpenChange(false);
+        router.push(ONBOARDING_PATH);
+        return;
       }
+      setFormError(placed.top);
     }
   }
 
@@ -130,76 +111,7 @@ export function NewTripDialog() {
             noValidate
             className="flex flex-col gap-4"
           >
-            <FormField
-              control={form.control}
-              name="title"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Trip name</FormLabel>
-                  <FormControl>
-                    <Input placeholder="e.g. Spring in Tokyo" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="destination"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Destination</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder="NRT"
-                      maxLength={3}
-                      autoCapitalize="characters"
-                      autoComplete="off"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    Airport code, e.g. NRT. Searching by city name comes later.
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <div className="flex flex-col gap-2">
-              <div className="grid grid-cols-2 gap-3">
-                <FormField
-                  control={form.control}
-                  name="startDate"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Start date</FormLabel>
-                      <FormControl>
-                        <Input type="date" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="endDate"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>End date</FormLabel>
-                      <FormControl>
-                        <Input type="date" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Dates are in the destination&apos;s local calendar.
-              </p>
-            </div>
+            <TripFormFields form={form} />
 
             {formError && (
               <p role="alert" className="text-sm text-destructive">

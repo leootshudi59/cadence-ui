@@ -8,28 +8,15 @@ import L from "leaflet";
 import { MapContainer, Marker, Popup, TileLayer } from "react-leaflet";
 import {
   bookingTypeLabel,
-  type BookingType,
   type ViolationSeverity,
 } from "@/lib/api/http/adapters/booking";
+import type { MapPoint } from "@/lib/trip-map";
 import {
   BOOKING_TYPE_MARKER_LABEL,
   markerColorForBooking,
 } from "@/lib/booking-map-style";
 import { SEVERITY_STYLES } from "@/components/violations/severity-style";
 import { cn } from "@/lib/utils";
-
-/**
- * A booking with REAL coordinates from the API. The API's booking responses
- * carry none today (only place ids), so no booking is ever mapped yet: the
- * trip page lists them all as "without coordinates" and never invents any.
- */
-export interface MappedBooking {
-  id: string;
-  type: BookingType;
-  title: string;
-  lat: number;
-  lng: number;
-}
 
 function markerIcon(color: string, label: string) {
   return L.divIcon({
@@ -41,25 +28,31 @@ function markerIcon(color: string, label: string) {
   });
 }
 
+const ROLE_LABEL: Record<MapPoint["role"], string> = {
+  start: "Start",
+  end: "End",
+  both: "Start and end",
+};
+
 /**
- * Plots every booking that has coordinates. No-API-key OSM raster tiles —
- * chosen so the map needs no sign-up (see CADENCE.md). Markers are
- * colored by booking type, or by worst violation severity when the booking
- * has one; the type letter always shows too, so color is never the only
- * signal. Bookings without coordinates are never passed in here — the
+ * Plots every booking END the API gave coordinates for (`MapPoint`). No-API-key
+ * OSM raster tiles — chosen so the map needs no sign-up (see CADENCE.md).
+ * Markers are colored by booking type, or by worst violation severity when the
+ * booking has one; the type letter always shows too, so color is never the
+ * only signal. Bookings without coordinates are never passed in here — the
  * caller lists them separately instead of silently dropping them.
  */
 export function TripMap({
-  bookings,
+  points,
   severityByBookingId,
   className,
 }: {
-  bookings: MappedBooking[];
+  points: MapPoint[];
   severityByBookingId: Map<string, ViolationSeverity>;
   className?: string;
 }) {
   const bounds = L.latLngBounds(
-    bookings.map((b): [number, number] => [b.lat, b.lng]),
+    points.map((p): [number, number] => [p.lat, p.lng]),
   );
 
   return (
@@ -73,19 +66,20 @@ export function TripMap({
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
-      {bookings.map((booking) => {
-        const severity = severityByBookingId.get(booking.id);
-        const color = markerColorForBooking(booking.type, severity);
+      {points.map((point) => {
+        const severity = severityByBookingId.get(point.bookingId);
+        const color = markerColorForBooking(point.type, severity);
         return (
           <Marker
-            key={booking.id}
-            position={[booking.lat, booking.lng]}
-            icon={markerIcon(color, BOOKING_TYPE_MARKER_LABEL[booking.type])}
+            key={point.key}
+            position={[point.lat, point.lng]}
+            icon={markerIcon(color, BOOKING_TYPE_MARKER_LABEL[point.type])}
+            title={`${point.title} (${ROLE_LABEL[point.role]})`}
           >
             <Popup>
-              <p className="font-medium">{booking.title}</p>
+              <p className="font-medium">{point.title}</p>
               <p className="text-muted-foreground">
-                {bookingTypeLabel(booking.type)}
+                {bookingTypeLabel(point.type)} · {ROLE_LABEL[point.role]}
               </p>
               {severity && (
                 <p className="mt-1 font-medium" style={{ color }}>
