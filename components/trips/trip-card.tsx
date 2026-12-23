@@ -11,11 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { dateKey, formatDate, fromLocal, now } from "@/lib/time";
-import {
-  TRIP_STATUS_LABEL,
-  type ParticipantView,
-  type TripView,
-} from "@/lib/api/http/adapters/trip";
+import { TRIP_STATUS_LABEL, type TripView } from "@/lib/api/http/adapters/trip";
 import {
   worstSeverity,
   type ViolationView,
@@ -29,23 +25,18 @@ function tripDate(dateOnly: string, ianaZone: string) {
 }
 
 /**
- * One trip of the real list. `participants` is undefined while they load (a
- * small placeholder keeps the card's height). The badge is the trip's WORST
+ * One trip of the real list; its participants come with the trip itself (no
+ * request of their own). The badge is the trip's WORST
  * alert and how many of that severity there are; nothing is shown for a trip
  * with none, and nothing while they are still loading, so a missing badge
  * never stands for "not checked yet".
  */
 export function TripCard({
   trip,
-  participants,
-  participantsUnavailable = false,
   violations,
   violationsUnavailable = false,
 }: {
   trip: TripView;
-  participants: readonly ParticipantView[] | undefined;
-  /** The participants request failed: say so instead of showing nobody. */
-  participantsUnavailable?: boolean;
   /** undefined while they load. */
   violations?: readonly ViolationView[] | undefined;
   /** The alerts request failed: say so instead of showing nothing. */
@@ -95,15 +86,7 @@ export function TripCard({
             {tripDate(trip.endDate, trip.ianaZone)}
           </p>
           <div className="flex items-center justify-between gap-2">
-            {participantsUnavailable ? (
-              <span className="text-xs text-muted-foreground">
-                Participants unavailable
-              </span>
-            ) : participants === undefined ? (
-              <Skeleton className="size-6 rounded-full" />
-            ) : (
-              <TravelerAvatars travelers={participants} />
-            )}
+            <TravelerAvatars travelers={trip.participants} />
             {violationsUnavailable ? (
               <span className="text-xs text-muted-foreground">
                 Alerts unavailable

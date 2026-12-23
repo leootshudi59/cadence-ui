@@ -1,14 +1,36 @@
 import { z } from "zod";
 import type { components } from "@/lib/api/generated/schema";
 
-/** The body every cadence-api error carries: `{ "error": "<message>" }`. */
-export type ApiErrorBody = components["schemas"]["ErrorResponseDto"];
+type GeneratedErrorBody = components["schemas"]["ErrorResponseDto"];
 
-// `satisfies` ties the runtime check to the generated type: if the contract's
-// error body changes shape, regenerating the schema breaks this line.
+/**
+ * The body a cadence-api error carries: `{ error, code?, field? }`. `code` is
+ * the stable reason to branch on (the web's table of them is
+ * `error-messages.ts`), `field` the request-body path of the input at fault
+ * (`schedule.start.location.iataCode`). `error` is the human text: shown only
+ * as a last resort, NEVER parsed.
+ *
+ * `code` is a plain string here on purpose: a code a newer API adds must not
+ * make the whole body unreadable (a Zod enum would), it just falls back to
+ * `error`. The check below keeps this type compatible with the generated one.
+ */
+export interface ApiErrorBody {
+  error: string;
+  code?: string;
+  field?: string;
+}
+
+// If the generated body ever stops being assignable to ApiErrorBody, the
+// contract changed shape and this line breaks the build.
+const contractCheck: (body: GeneratedErrorBody) => ApiErrorBody = (body) =>
+  body;
+void contractCheck;
+
 const apiErrorBodySchema = z.object({
   error: z.string(),
-}) satisfies z.ZodType<ApiErrorBody>;
+  code: z.string().optional(),
+  field: z.string().optional(),
+});
 
 /**
  * What went wrong, as the UI needs to tell it apart. Each kind is one HTTP
@@ -68,7 +90,15 @@ export class ApiError extends Error {
   /** From a non-2xx answer; `rawBody` is whatever openapi-fetch parsed. */
   static fromResponse(status: number, rawBody: unknown): ApiError {
     const parsed = apiErrorBodySchema.safeParse(rawBody);
-    const body = parsed.success ? parsed.data : undefined;
+    const body: ApiErrorBody | undefined = parsed.success
+      ? {
+          error: parsed.data.error,
+          ...(parsed.data.code === undefined ? {} : { code: parsed.data.code }),
+          ...(parsed.data.field === undefined
+            ? {}
+            : { field: parsed.data.field }),
+        }
+      : undefined;
     return new ApiError({
       kind: kindForStatus(status),
       status,

@@ -140,6 +140,11 @@ export function LocationFields({
                 </FormItem>
               )}
             />
+            <p className="col-span-2 text-xs text-muted-foreground">
+              Decimal degrees: latitude from −90 to 90, longitude from −180 to
+              180 (e.g. 35.6812, 139.7671). The time zone is worked out from the
+              point, and it must be on land.
+            </p>
           </div>
         )}
       </div>

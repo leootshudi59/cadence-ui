@@ -6,7 +6,13 @@ import {
   type FlightLegValues,
   type LocationValues,
 } from "@/lib/schemas/booking-form";
-import type { BookingType, BookingView, FlightLegView } from "./booking";
+import type { ApiErrorCode } from "../error-messages";
+import type {
+  BookingTravelerDto,
+  BookingType,
+  BookingView,
+  FlightLegView,
+} from "./booking";
 
 // Form values -> the API's request bodies. The inverse direction of booking.ts.
 
@@ -154,38 +160,181 @@ export function toCreateBookingBody(
       details: flightDetailsBody(values, null),
     };
   }
+  // Every non-flight names its travelers in the SAME request (the API refuses
+  // a booking without any, `TRAVELERS_REQUIRED`, and writes the booking and its
+  // assignments in one transaction); a flight's are in its legs.
   return {
     title: values.title,
     ...confirmation,
     details: nonFlightDetails(values.type),
     schedule: scheduleBody(values),
+    travelers: values.travelerIds.map((travelerId) => ({ travelerId })),
   };
 }
 
+const sameSet = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && a.every((id) => b.includes(id));
+
+/** A leg as the form shows it, for telling whether the user touched it. */
+const legKey = (leg: FlightLegValues): string =>
+  JSON.stringify([
+    leg.airlineName,
+    leg.carrierCode,
+    leg.flightNumber,
+    leg.departureIata,
+    leg.departureLocal,
+    leg.arrivalIata,
+    leg.arrivalLocal,
+    leg.cabinClass,
+  ]);
+
 /**
- * Only what the form changed. A flight sends its whole (merged) details,
- * because they replace the stored ones and the schedule is derived from them;
- * a non-flight NEVER sends `details` (the API would then clear its traveler
- * assignments) and sends `schedule` only when the user chose to change it.
+ * Only what the user changed, so an edit never rewrites (or, for travelers,
+ * re-assigns) what it did not touch:
+ *
+ * - title and confirmation number: when different;
+ * - a non-flight: `schedule` only when the user chose to change it, and
+ *   `travelers` ONLY when the chosen set differs from the current
+ *   assignments (a traveler who stays keeps their seat and ticket number);
+ *   `details` is never sent;
+ * - a flight: its travelers and times live in its legs, which REPLACE the
+ *   stored ones, so `details` is sent only when a leg, the travelers or the
+ *   confirmation number changed (merged with what the form does not show:
+ *   seat, baggage, check-in, terminal, gate, codeshare, fare).
  */
 export function toUpdateBookingBody(
   values: BookingFormValues,
   original: BookingView,
+  assignments: readonly BookingTravelerDto[],
 ): UpdateBookingBody {
   const body: UpdateBookingBody = {};
   if (values.title !== original.title) body.title = values.title;
 
   const confirmation = values.confirmationNumber || null;
-  if (confirmation !== original.confirmationNumber) {
-    body.confirmationNumber = confirmation;
-  }
+  const confirmationChanged = confirmation !== original.confirmationNumber;
+  if (confirmationChanged) body.confirmationNumber = confirmation;
 
   if (original.type === "flight") {
-    body.details = flightDetailsBody(values, original.flight);
-  } else if (values.changeSchedule) {
-    body.schedule = scheduleBody(values);
+    const initial = bookingToFormValues(original, flightTravelerIds(original));
+    const legsChanged =
+      values.legs.length !== initial.legs.length ||
+      values.legs.some((leg, i) => legKey(leg) !== legKey(initial.legs[i]!));
+    if (
+      legsChanged ||
+      confirmationChanged ||
+      !sameSet(values.travelerIds, initial.travelerIds)
+    ) {
+      body.details = flightDetailsBody(values, original.flight);
+    }
+  } else {
+    if (values.changeSchedule) body.schedule = scheduleBody(values);
+    if (
+      !sameSet(
+        values.travelerIds,
+        assignments.map((assignment) => assignment.travelerId),
+      )
+    ) {
+      const current = new Map(
+        assignments.map((assignment) => [assignment.travelerId, assignment]),
+      );
+      body.travelers = values.travelerIds.map((travelerId) => {
+        const kept = current.get(travelerId);
+        return {
+          travelerId,
+          ...(kept?.seat ? { seat: kept.seat } : {}),
+          ...(kept?.ticketNumber ? { ticketNumber: kept.ticketNumber } : {}),
+        };
+      });
+    }
   }
   return body;
+}
+
+// --- API error `field` -> form input -----------------------------------------
+
+/** A react-hook-form input name of the booking form that an API error can land on. */
+export type BookingFieldName =
+  | "title"
+  | "confirmationNumber"
+  | "travelerIds"
+  | "startLocal"
+  | "endLocal"
+  | "start.iataCode"
+  | "start.latitude"
+  | "end.iataCode"
+  | "end.latitude"
+  | `legs.${number}.${
+      | "airlineName"
+      | "carrierCode"
+      | "flightNumber"
+      | "cabinClass"
+      | "departureIata"
+      | "departureLocal"
+      | "arrivalIata"
+      | "arrivalLocal"}`;
+
+const LEG_FIELD: Readonly<Record<string, string>> = {
+  airlineName: "airlineName",
+  carrierCode: "carrierCode",
+  flightNumber: "flightNumber",
+  cabinClass: "cabinClass",
+};
+
+/**
+ * The form input an API `field` path belongs to, or null when the form has no
+ * such input (the message then goes to the top of the form). The path is the
+ * API's structured pointer into the request body (`schedule.start.location.
+ * iataCode`, `details.segments[1].arrival.local`, `travelers[0].travelerId`),
+ * never its text. `values` tells where an "end" location error lands when the
+ * end is the same place as the start.
+ */
+export function bookingFieldFor(
+  path: string | undefined,
+  code: ApiErrorCode | undefined,
+  values: Pick<BookingFormValues, "start" | "end" | "endSameLocation">,
+): BookingFieldName | null {
+  if (path === undefined) return null;
+  if (path === "title") return "title";
+  if (path === "confirmationNumber" || path === "details.bookingReference") {
+    return "confirmationNumber";
+  }
+  if (
+    path === "travelers" ||
+    path.startsWith("travelers[") ||
+    /^details\.segments\[\d+\]\.travelers/.test(path) ||
+    // a flight with no traveler on any leg names the legs as a whole
+    (code === "TRAVELERS_REQUIRED" && path === "details.segments")
+  ) {
+    return "travelerIds";
+  }
+
+  const schedule =
+    /^schedule\.(start|end)\.(local|location)(?:\.(iataCode))?$/.exec(path);
+  if (schedule) {
+    const [, which, part, iata] = schedule;
+    if (part === "local") return which === "start" ? "startLocal" : "endLocal";
+    // An END location that is "the same place as the start" is the start's own
+    // input; otherwise `iataCode` names an airport code and a bare `location`
+    // the coordinates (their pair is shown on the latitude input).
+    const target = which === "end" && !values.endSameLocation ? "end" : "start";
+    return iata !== undefined || values[target].kind === "iata"
+      ? `${target}.iataCode`
+      : `${target}.latitude`;
+  }
+  if (path === "schedule") return "startLocal";
+
+  const leg = /^details\.segments\[(\d+)\]\.(.+)$/.exec(path);
+  if (leg) {
+    const index = Number(leg[1]);
+    const rest = leg[2]!;
+    if (rest === "departure.iataCode") return `legs.${index}.departureIata`;
+    if (rest === "arrival.iataCode") return `legs.${index}.arrivalIata`;
+    if (rest === "departure.local") return `legs.${index}.departureLocal`;
+    if (rest === "arrival.local") return `legs.${index}.arrivalLocal`;
+    const direct = LEG_FIELD[rest];
+    if (direct) return `legs.${index}.${direct}` as BookingFieldName;
+  }
+  return null;
 }
 
 // --- form defaults -----------------------------------------------------------

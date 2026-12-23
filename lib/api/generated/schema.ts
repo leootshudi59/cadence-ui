@@ -374,6 +374,54 @@ export interface components {
         };
         ErrorResponseDto: {
             error: string;
+            /**
+             * @description A stable reason to branch on. The codes:
+             *     - `VALIDATION_FAILED` (400): A field of the request is missing, malformed or not allowed.
+             *     - `MALFORMED_REQUEST` (400): The request body could not be read (for example invalid JSON).
+             *     - `TRAVELERS_REQUIRED` (400): A booking needs at least one traveler.
+             *     - `TRAVELERS_NOT_ALLOWED_FOR_FLIGHT` (400): A flight's travelers are listed in its segments, not in `travelers`.
+             *     - `TRAVELER_DUPLICATED` (400): The same traveler is listed twice.
+             *     - `PASSWORD_REJECTED` (400): The password does not meet the requirements.
+             *     - `EMAIL_REJECTED` (400): The email address is not accepted.
+             *     - `FORBIDDEN` (403): The signed-in account may not do this on this resource.
+             *     - `NOT_FOUND` (404): No such resource, or not visible to you.
+             *     - `TRIP_NOT_FOUND` (404): No such trip, or not visible to you.
+             *     - `BOOKING_NOT_FOUND` (404): No such booking, or not visible to you.
+             *     - `BOOKING_TRAVELER_NOT_FOUND` (404): No such traveler assignment on this booking.
+             *     - `PARTICIPANT_NOT_FOUND` (404): No such participant on this trip.
+             *     - `TRAVELER_NOT_FOUND` (404): No such traveler, or not visible to you.
+             *     - `PROFILE_NOT_FOUND` (404): The account has no profile yet.
+             *     - `TRAVELER_REQUIRED` (409): The account has no traveler of its own: create it first.
+             *     - `TRAVELER_ALREADY_PARTICIPANT` (409): The traveler is already on the trip with different settings.
+             *     - `TRAVELER_ALREADY_ASSIGNED` (409): The traveler is already assigned to the booking differently.
+             *     - `CONFIRMATION_NUMBER_TAKEN` (409): Another booking of the trip already has this confirmation number.
+             *     - `ACCOUNT_ALREADY_LINKED` (409): The account is already linked to a traveler.
+             *     - `DATE_RANGE_INVALID` (422): The end date is before the start date.
+             *     - `BUDGET_INCOMPLETE` (422): A budget needs both an amount and a currency, or neither.
+             *     - `IATA_CODE_UNKNOWN` (422): No airport has this IATA code.
+             *     - `COORDINATES_NO_ZONE` (422): No civil time zone exists at these coordinates (open water, for example).
+             *     - `COORDINATES_AMBIGUOUS_ZONE` (422): Several time zones exist at these coordinates.
+             *     - `DESTINATION_NO_NEARBY_PLACE` (422): No known place lies within 50 km of the coordinates to name the destination's city and country.
+             *     - `LOCATION_UNUSABLE` (422): The stored place has no usable city, country or time zone.
+             *     - `LOCAL_TIME_INVALID` (422): The local time does not exist in the location's time zone.
+             *     - `SCHEDULE_REQUIRED` (422): A non-flight booking needs a schedule.
+             *     - `SCHEDULE_END_BEFORE_START` (422): The booking ends before it starts.
+             *     - `CONFIRMATION_NUMBER_MISMATCH` (422): The confirmation number and the flight's booking reference differ.
+             *     - `FLIGHT_SEGMENT_REQUIRED` (422): A flight needs at least one segment.
+             *     - `FLIGHT_ARRIVAL_BEFORE_DEPARTURE` (422): A flight segment arrives before it departs.
+             *     - `FLIGHT_SEGMENTS_OUT_OF_ORDER` (422): Flight segments overlap or are out of order.
+             *     - `FLIGHT_CHECK_IN_AFTER_DEPARTURE` (422): Check-in opens after the segment departs.
+             *     - `FLIGHT_SCHEDULE_NOT_EDITABLE` (422): A flight's schedule can only change through its segments.
+             *     - `BOOKING_TYPE_CHANGE_NEEDS_SCHEDULE` (422): Changing a flight into another type needs a new schedule.
+             *     - `BOOKING_DETAILS_UNREADABLE` (422): The booking's stored details cannot be read, so they cannot be changed.
+             *     - `TRAVELER_NOT_ON_TRIP` (422): The traveler is not a participant of the trip.
+             *     - `EMAIL_CLAIM_INVALID` (422): The signed-in token carries no valid email.
+             *     - `HOME_ZONE_INVALID` (422): The home time zone is not a valid IANA zone.
+             * @enum {string}
+             */
+            code?: "VALIDATION_FAILED" | "MALFORMED_REQUEST" | "TRAVELERS_REQUIRED" | "TRAVELERS_NOT_ALLOWED_FOR_FLIGHT" | "TRAVELER_DUPLICATED" | "PASSWORD_REJECTED" | "EMAIL_REJECTED" | "FORBIDDEN" | "NOT_FOUND" | "TRIP_NOT_FOUND" | "BOOKING_NOT_FOUND" | "BOOKING_TRAVELER_NOT_FOUND" | "PARTICIPANT_NOT_FOUND" | "TRAVELER_NOT_FOUND" | "PROFILE_NOT_FOUND" | "TRAVELER_REQUIRED" | "TRAVELER_ALREADY_PARTICIPANT" | "TRAVELER_ALREADY_ASSIGNED" | "CONFIRMATION_NUMBER_TAKEN" | "ACCOUNT_ALREADY_LINKED" | "DATE_RANGE_INVALID" | "BUDGET_INCOMPLETE" | "IATA_CODE_UNKNOWN" | "COORDINATES_NO_ZONE" | "COORDINATES_AMBIGUOUS_ZONE" | "DESTINATION_NO_NEARBY_PLACE" | "LOCATION_UNUSABLE" | "LOCAL_TIME_INVALID" | "SCHEDULE_REQUIRED" | "SCHEDULE_END_BEFORE_START" | "CONFIRMATION_NUMBER_MISMATCH" | "FLIGHT_SEGMENT_REQUIRED" | "FLIGHT_ARRIVAL_BEFORE_DEPARTURE" | "FLIGHT_SEGMENTS_OUT_OF_ORDER" | "FLIGHT_CHECK_IN_AFTER_DEPARTURE" | "FLIGHT_SCHEDULE_NOT_EDITABLE" | "BOOKING_TYPE_CHANGE_NEEDS_SCHEDULE" | "BOOKING_DETAILS_UNREADABLE" | "TRAVELER_NOT_ON_TRIP" | "EMAIL_CLAIM_INVALID" | "HOME_ZONE_INVALID";
+            /** @description A path from the request body root when one input is at fault, such as `schedule.start.location.iataCode`. */
+            field?: string;
         };
         SignupDto: {
             email: string;
@@ -642,6 +690,7 @@ export interface components {
             destinationCountry: string;
             /** Format: uuid */
             placeId: string | null;
+            destinationIataCode: string | null;
             ianaZone: string;
             /** Format: date */
             startDate: string;
@@ -653,6 +702,17 @@ export interface components {
             budgetCurrency: string | null;
             baseCurrency: string;
             coverImageUrl: string | null;
+            participants: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                travelerId: string;
+                /** @enum {string} */
+                role: "owner" | "editor" | "viewer";
+                /** @enum {string} */
+                inviteStatus: "pending" | "accepted" | "declined";
+                displayName: string | null;
+            }[];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -668,6 +728,7 @@ export interface components {
             destinationCountry: string;
             /** Format: uuid */
             placeId: string | null;
+            destinationIataCode: string | null;
             ianaZone: string;
             /** Format: date */
             startDate: string;
@@ -679,6 +740,17 @@ export interface components {
             budgetCurrency: string | null;
             baseCurrency: string;
             coverImageUrl: string | null;
+            participants: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                travelerId: string;
+                /** @enum {string} */
+                role: "owner" | "editor" | "viewer";
+                /** @enum {string} */
+                inviteStatus: "pending" | "accepted" | "declined";
+                displayName: string | null;
+            }[];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -694,6 +766,7 @@ export interface components {
             destinationCountry: string;
             /** Format: uuid */
             placeId: string | null;
+            destinationIataCode: string | null;
             ianaZone: string;
             /** Format: date */
             startDate: string;
@@ -705,6 +778,17 @@ export interface components {
             budgetCurrency: string | null;
             baseCurrency: string;
             coverImageUrl: string | null;
+            participants: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                travelerId: string;
+                /** @enum {string} */
+                role: "owner" | "editor" | "viewer";
+                /** @enum {string} */
+                inviteStatus: "pending" | "accepted" | "declined";
+                displayName: string | null;
+            }[];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -744,6 +828,7 @@ export interface components {
             destinationCountry: string;
             /** Format: uuid */
             placeId: string | null;
+            destinationIataCode: string | null;
             ianaZone: string;
             /** Format: date */
             startDate: string;
@@ -755,6 +840,17 @@ export interface components {
             budgetCurrency: string | null;
             baseCurrency: string;
             coverImageUrl: string | null;
+            participants: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                travelerId: string;
+                /** @enum {string} */
+                role: "owner" | "editor" | "viewer";
+                /** @enum {string} */
+                inviteStatus: "pending" | "accepted" | "declined";
+                displayName: string | null;
+            }[];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -991,6 +1087,12 @@ export interface components {
             extractionConfidence?: number | null;
             /** Format: uuid */
             rawIngestionId?: string | null;
+            travelers?: {
+                /** Format: uuid */
+                travelerId: string;
+                seat?: string | null;
+                ticketNumber?: string | null;
+            }[];
         };
         CreateBookingResponseDto_Output: {
             /** Format: uuid */
@@ -1014,6 +1116,14 @@ export interface components {
             endIanaZone: string | null;
             /** Format: uuid */
             endPlaceId: string | null;
+            startCoordinates: {
+                latitude: number;
+                longitude: number;
+            } | null;
+            endCoordinates: {
+                latitude: number;
+                longitude: number;
+            } | null;
             details: ({
                 /** @enum {string} */
                 type: "flight";
@@ -1106,6 +1216,14 @@ export interface components {
             endIanaZone: string | null;
             /** Format: uuid */
             endPlaceId: string | null;
+            startCoordinates: {
+                latitude: number;
+                longitude: number;
+            } | null;
+            endCoordinates: {
+                latitude: number;
+                longitude: number;
+            } | null;
             details: ({
                 /** @enum {string} */
                 type: "flight";
@@ -1198,6 +1316,14 @@ export interface components {
             endIanaZone: string | null;
             /** Format: uuid */
             endPlaceId: string | null;
+            startCoordinates: {
+                latitude: number;
+                longitude: number;
+            } | null;
+            endCoordinates: {
+                latitude: number;
+                longitude: number;
+            } | null;
             details: ({
                 /** @enum {string} */
                 type: "flight";
@@ -1361,6 +1487,12 @@ export interface components {
             extractionConfidence?: number | null;
             /** Format: uuid */
             rawIngestionId?: string | null;
+            travelers?: {
+                /** Format: uuid */
+                travelerId: string;
+                seat?: string | null;
+                ticketNumber?: string | null;
+            }[];
         };
         UpdateBookingResponseDto_Output: {
             /** Format: uuid */
@@ -1384,6 +1516,14 @@ export interface components {
             endIanaZone: string | null;
             /** Format: uuid */
             endPlaceId: string | null;
+            startCoordinates: {
+                latitude: number;
+                longitude: number;
+            } | null;
+            endCoordinates: {
+                latitude: number;
+                longitude: number;
+            } | null;
             details: ({
                 /** @enum {string} */
                 type: "flight";
@@ -1566,6 +1706,14 @@ export interface operations {
                 };
             };
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1894,6 +2042,14 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1969,6 +2125,14 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2032,6 +2196,14 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2084,6 +2256,14 @@ export interface operations {
                 };
             };
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2154,6 +2334,14 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2215,6 +2403,14 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2269,6 +2465,14 @@ export interface operations {
                 };
             };
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2341,6 +2545,14 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2393,6 +2605,14 @@ export interface operations {
                 };
             };
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2463,6 +2683,14 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2524,6 +2752,14 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2578,6 +2814,14 @@ export interface operations {
                 };
             };
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2650,6 +2894,14 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2704,6 +2956,14 @@ export interface operations {
                 };
             };
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2776,6 +3036,14 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2838,6 +3106,14 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2893,6 +3169,14 @@ export interface operations {
                 };
             };
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2966,6 +3250,14 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3027,6 +3319,14 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3081,6 +3381,14 @@ export interface operations {
                 };
             };
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3153,6 +3461,14 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3215,6 +3531,14 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3270,6 +3594,14 @@ export interface operations {
                 };
             };
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3343,6 +3675,14 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3397,6 +3737,14 @@ export interface operations {
                 };
             };
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3469,6 +3817,14 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3524,6 +3880,14 @@ export interface operations {
                 };
             };
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3593,6 +3957,14 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3652,6 +4024,14 @@ export interface operations {
                 };
             };
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

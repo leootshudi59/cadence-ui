@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
-import { useForm, type UseFormReturn } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { BookingFields } from "@/components/bookings/booking-fields";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,17 +15,18 @@ import {
 } from "@/components/ui/dialog";
 import { Form } from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { BookingView } from "@/lib/api/http/adapters/booking";
+import type {
+  BookingTravelerDto,
+  BookingView,
+} from "@/lib/api/http/adapters/booking";
 import {
+  bookingFieldFor,
   bookingToFormValues,
   flightTravelerIds,
   newBookingFormValues,
 } from "@/lib/api/http/adapters/booking-input";
 import type { ParticipantView } from "@/lib/api/http/adapters/trip";
-import {
-  classifyBookingError,
-  type BookingErrorTarget,
-} from "@/lib/api/http/booking-errors";
+import { placeApiError } from "@/lib/api/http/error-messages";
 import {
   useBookingTravelersQuery,
   useCreateBookingMutation,
@@ -38,77 +39,12 @@ import {
 
 const schema = bookingFormSchema();
 
-/**
- * Puts a failed save where the user can fix it. An unresolvable airport code or
- * coordinates land on the inputs that hold them; everything else is returned
- * as the message for the top of the form.
- */
-function applyBookingError(
-  form: UseFormReturn<BookingFormValues>,
-  values: BookingFormValues,
-  target: BookingErrorTarget,
-): string | null {
-  switch (target.kind) {
-    case "iata": {
-      let matched = false;
-      if (values.type === "flight") {
-        values.legs.forEach((leg, index) => {
-          if (leg.departureIata === target.code) {
-            form.setError(`legs.${index}.departureIata`, {
-              message: target.message,
-            });
-            matched = true;
-          }
-          if (leg.arrivalIata === target.code) {
-            form.setError(`legs.${index}.arrivalIata`, {
-              message: target.message,
-            });
-            matched = true;
-          }
-        });
-      } else {
-        const sameCode = (code: string) =>
-          code.trim().toUpperCase() === target.code;
-        if (values.start.kind === "iata" && sameCode(values.start.iataCode)) {
-          form.setError("start.iataCode", { message: target.message });
-          matched = true;
-        }
-        if (
-          values.endLocal !== "" &&
-          !values.endSameLocation &&
-          values.end.kind === "iata" &&
-          sameCode(values.end.iataCode)
-        ) {
-          form.setError("end.iataCode", { message: target.message });
-          matched = true;
-        }
-      }
-      return matched ? null : `${target.message} (${target.code}).`;
-    }
-    case "coordinates": {
-      if (values.start.kind === "coordinates") {
-        form.setError("start.latitude", { message: target.message });
-        return null;
-      }
-      if (!values.endSameLocation && values.end.kind === "coordinates") {
-        form.setError("end.latitude", { message: target.message });
-        return null;
-      }
-      return target.message;
-    }
-    case "confirmation":
-      form.setError("confirmationNumber", { message: target.message });
-      return null;
-    case "form":
-      return target.message;
-  }
-}
-
 function BookingFormBody({
   mode,
   tripId,
   participants,
   booking,
+  assignments,
   initialTravelerIds,
   onDone,
 }: {
@@ -116,6 +52,8 @@ function BookingFormBody({
   tripId: string;
   participants: readonly ParticipantView[];
   booking: BookingView | null;
+  /** A non-flight's current assignments (empty for a flight or a new booking). */
+  assignments: readonly BookingTravelerDto[];
   initialTravelerIds: readonly string[];
   onDone: () => void;
 }) {
@@ -135,15 +73,21 @@ function BookingFormBody({
     setFormError(null);
     try {
       if (mode === "edit" && booking) {
-        await updateBooking.mutateAsync({ booking, values });
+        await updateBooking.mutateAsync({ booking, values, assignments });
       } else {
         await createBooking.mutateAsync(values);
       }
       onDone();
     } catch (error) {
-      setFormError(
-        applyBookingError(form, values, classifyBookingError(error)),
-      );
+      // Each refusal is read from the API's `code` and `field`: it lands under
+      // the input the API names, else at the top of the form.
+      const placed = placeApiError({
+        error,
+        fallback: "We could not save the booking. Try again.",
+        fieldFor: (path, code) => bookingFieldFor(path, code, values),
+        setFieldError: (field, message) => form.setError(field, { message }),
+      });
+      setFormError(placed.top);
     }
   }
 
@@ -252,6 +196,7 @@ export function BookingFormDialog({
             tripId={tripId}
             participants={participants}
             booking={booking}
+            assignments={assignmentsQuery.data ?? []}
             initialTravelerIds={initialTravelerIds}
             onDone={() => onOpenChange(false)}
           />

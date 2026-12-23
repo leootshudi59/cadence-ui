@@ -9,8 +9,8 @@ type Schemas = components["schemas"];
 
 /** What `GET /trips` (each item) and `GET /trips/{id}` return: the same shape. */
 export type TripDto = Schemas["GetTripResponseDto_Output"];
-export type TravelerDto = Schemas["GetTravelerResponseDto_Output"];
-export type ParticipantDto = Schemas["GetParticipantResponseDto_Output"];
+/** A participant as the TRIP response embeds it (no separate request needed). */
+export type ParticipantDto = TripDto["participants"][number];
 
 export type TripStatus = TripDto["status"];
 export type ParticipantRole = ParticipantDto["role"];
@@ -31,6 +31,11 @@ export interface TripView {
   title: string;
   /** City as the API resolved the destination. */
   city: string;
+  /**
+   * The destination's airport code, for an edit form to prefill. Null when the
+   * trip was created from coordinates (a "custom location": no code exists).
+   */
+  destinationIataCode: string | null;
   /** "Narita, Japan": the API's city, and its country code shown as the country's name. */
   destinationLabel: string;
   /** Local calendar dates AT THE DESTINATION ("YYYY-MM-DD"), no zone attached. */
@@ -39,6 +44,8 @@ export interface TripView {
   /** IANA zone of the destination, resolved by the API: the place, never the viewer's. */
   ianaZone: string;
   status: TripStatus;
+  /** Who is on the trip, straight from the trip response (names for accepted participants and the caller's own travelers). */
+  participants: ParticipantView[];
   /**
    * Always null: there is no image strategy yet (CADENCE.md item 11), so
    * every real trip renders the coral-gradient fallback. The API's
@@ -71,11 +78,13 @@ export function toTripView(dto: TripDto): TripView {
     ownerId: dto.ownerId,
     title: dto.title,
     city: dto.destinationCity,
+    destinationIataCode: dto.destinationIataCode,
     destinationLabel: `${dto.destinationCity}, ${countryLabel(dto.destinationCountry)}`,
     startDate: dto.startDate,
     endDate: dto.endDate,
     ianaZone: dto.ianaZone,
     status: dto.status,
+    participants: dto.participants.map(toParticipantView),
     imageUrl: null,
   };
 }
@@ -101,28 +110,19 @@ export interface ParticipantView {
   inviteStatus: InviteStatus;
 }
 
-/** Shown when the API does not let the caller read that traveler (see below). */
+/**
+ * Shown when the API sends no display name: it names only ACCEPTED
+ * participants and travelers the caller controls, so a pending invitee stays
+ * nameless to everyone else. Never invented from anywhere else.
+ */
 export const UNKNOWN_TRAVELER_NAME = "Traveler";
 
-/**
- * GET /travelers returns only the travelers the caller CONTROLS, so on a trip
- * shared by someone else the other participants' names cannot be read: they
- * fall back to a neutral label instead of vanishing or being invented.
- */
-export function toParticipantViews(
-  participants: readonly ParticipantDto[],
-  travelers: readonly TravelerDto[],
-): ParticipantView[] {
-  const byId = new Map(travelers.map((t) => [t.id, t]));
-  return participants.map((participant) => {
-    const traveler = byId.get(participant.travelerId);
-    return {
-      id: participant.travelerId,
-      name: traveler
-        ? `${traveler.firstName} ${traveler.lastName}`.trim()
-        : UNKNOWN_TRAVELER_NAME,
-      role: participant.role,
-      inviteStatus: participant.inviteStatus,
-    };
-  });
+function toParticipantView(participant: ParticipantDto): ParticipantView {
+  const name = participant.displayName?.trim();
+  return {
+    id: participant.travelerId,
+    name: name ? name : UNKNOWN_TRAVELER_NAME,
+    role: participant.role,
+    inviteStatus: participant.inviteStatus,
+  };
 }
